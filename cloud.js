@@ -4,7 +4,8 @@ export class ForgeCloudClient {
     this.url = String(url || '').replace(/\/$/, '');
     this.key = String(key || '');
     this.storage = storage;
-    this.request = request;
+    // Bind Web API fetch to its browser global; calling it as a client method can throw Illegal invocation.
+    this.request = request.bind(globalThis);
     this.session = null;
     this.sessionKey = 'forge_cloud_session_v1:' + this.url;
     this.configured = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(this.url) && !!this.key && !this.key.startsWith('sb_secret_');
