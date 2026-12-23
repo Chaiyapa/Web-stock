@@ -18,7 +18,8 @@ const mock=async(url,opts)=>{
   }
   return response(row?[structuredClone(row)]:[]);
 };
-const a=new ForgeCloudClient('https://example.supabase.co','sb_publishable_test',storage,mock);
+const nativeLikeFetch=async function(url,opts){assert.equal(this,globalThis,'fetch must have correct global receiver');return mock(url,opts)};
+const a=new ForgeCloudClient('https://example.supabase.co','sb_publishable_test',storage,nativeLikeFetch);
 const b=new ForgeCloudClient('https://example.supabase.co','sb_publishable_test',storage,mock);
 await a.login('admin@example.com','not-real');await b.login('admin@example.com','not-real');
 assert.equal(await a.read(),null);
@@ -33,4 +34,4 @@ loseResponse=true;
 const third=await a.save({inventory:{qty:6},requests:[]},2);
 assert.equal(third.revision,3);assert.equal(third.payload.inventory.qty,6);
 assert.equal(new ForgeCloudClient('https://example.supabase.co','sb_secret_test',storage,mock).configured,false);
-console.log('PASS login, initialization, shared read, revision conflict, lost response recovery, secret key rejection');
+console.log('PASS bound fetch receiver, login, initialization, shared read, revision conflict, lost response recovery, secret key rejection');
