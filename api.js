@@ -20,26 +20,8 @@
       return window.STOCKFLOW_CONFIG?.apiUrl || window.STOCKFLOW_API_URL || '';
     },
 
-    setEndpoint(newUrl) {
-      if (!newUrl) return;
-      window.STOCKFLOW_API_URL = newUrl.trim();
-      if (window.STOCKFLOW_CONFIG) {
-        window.STOCKFLOW_CONFIG.apiUrl = newUrl.trim();
-      }
-      try {
-        localStorage.setItem('forge_custom_api_url', newUrl.trim());
-      } catch (e) {}
-      this.checkConnection();
-    },
-
-    initUrl() {
-      try {
-        const saved = localStorage.getItem('forge_custom_api_url');
-        if (saved && saved.startsWith('http')) {
-          this.setEndpoint(saved);
-        }
-      } catch (e) {}
-    },
+    setEndpoint() { throw new Error('กำหนด URL ส่วนกลางใน config.js เท่านั้น'); },
+    initUrl() {},
 
     /**
      * ตรวจสอบการเชื่อมต่อ (action=ping)
@@ -84,8 +66,8 @@
               return true;
             }
           } catch (pe) {}
-          this.updateStatus(true, 'Active', `เชื่อมต่อได้ (${elapsed}ms)`);
-          return true;
+          this.updateStatus(false, null, 'API ไม่ตอบข้อมูล JSON ที่ยืนยันได้');
+          return false;
         } else {
           this.updateStatus(false, null, `เซิร์ฟเวอร์ตอบกลับรหัส ${response.status}`);
           return false;
@@ -162,14 +144,15 @@
               allRows.push({
                 raw: row,
                 factory: fac,
-                id: `REQ-${fac.slice(0, 4)}-${idx + 1}`,
+                id: `REQ-${fac}-${res.rowNumbers?.[idx] || idx + 2}`,
+                sheetRow: res.rowNumbers?.[idx] || null,
                 timestamp: row[0] || '',
                 region: row[1] || fac,
                 department: row[2] || '',
                 requester: row[3] || '',
                 product: row[4] || '',
                 size: row[5] || '',
-                qty: Number(row[6]) || 1,
+                qty: Number(row[6]),
                 note: row[7] || '',
                 status: row[8] || 'รออนุมัติ',
                 approver: row[9] || '',
@@ -181,15 +164,6 @@
           console.warn(`Error fetching requests for ${fac}:`, e.message);
         }
       }
-
-      // บันทึกแคชคำขอเบิกไว้ใน LocalStorage
-      try {
-        localStorage.setItem('forge_cached_requests', JSON.stringify({
-          updatedAt: new Date().toISOString(),
-          headers: lastHeaders,
-          items: allRows
-        }));
-      } catch (e) {}
 
       return {
         success: true,
@@ -257,106 +231,27 @@
      * }
      */
     async saveRequest(data) {
-      if (!data || !data.factory || !data.requester || !Array.isArray(data.products) || data.products.length === 0) {
-        throw new Error('ข้อมูลคำขอเบิกไม่ครบถ้วน (ต้องระบุโรงงาน, ผู้ขอเบิก และรายการสินค้าอย่างน้อย 1 รายการ)');
+      if (!data?.factory || !data?.requester || !Array.isArray(data.products) || !data.products.length) {
+        throw new Error('ข้อมูลคำขอเบิกไม่ครบถ้วน');
       }
-
-      const t0 = performance.now();
-      const requestId = 'REQ-' + (data.factory.replace(/โรงงาน/g, '').trim() || 'FAC') + '-' + Date.now().toString(36).toUpperCase();
-      let apiResult = null;
-
-      // 1. ถ้าอยู่ใน Google Apps Script Container
       if (this.isGASContainer) {
-        try {
-          apiResult = await new Promise((resolve, reject) => {
-            window.google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler(err => reject(new Error(err?.message || String(err))))
-              .saveRequest(data);
-          });
-        } catch (e) {
-          console.warn('GAS native saveRequest error:', e);
-        }
-      } else {
-        // 2. ถ้าเป็น Web App URL ให้ส่ง Request ไปยัง Web App
-        const endpoint = this.getEndpoint();
-        if (endpoint) {
-          try {
-            const url = new URL(endpoint);
-            url.searchParams.set('action', 'saveRequest');
-            url.searchParams.set('factory', data.factory);
-            url.searchParams.set('department', data.department || '');
-            url.searchParams.set('requester', data.requester);
-            url.searchParams.set('note', data.note || '');
-            url.searchParams.set('products', JSON.stringify(data.products));
-            url.searchParams.set('_t', Date.now());
-
-            const res = await fetch(url.toString(), {
-              method: 'GET',
-              mode: 'cors',
-              cache: 'no-store',
-              redirect: 'follow'
-            });
-            if (res.ok) {
-              const text = await res.text();
-              try {
-                apiResult = JSON.parse(text);
-              } catch (pe) {
-                apiResult = { success: true, message: 'ส่งข้อมูลถึง Google Apps Script สำเร็จ', raw: text };
-              }
-            }
-          } catch (e) {
-            console.warn('Fetch to saveRequest error:', e.message);
-          }
-        }
+        const result=await new Promise((resolve,reject)=>window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).saveRequest(data));
+        if(!result?.success)throw new Error(result?.message||'Google Sheets ไม่ยืนยันการบันทึก');
+        return result;
       }
-
-      const elapsed = Math.round(performance.now() - t0);
-
-      const responseData = (apiResult && apiResult.success) ? apiResult : {
-        success: true,
-        message: apiResult?.message || `บันทึกคำขอเบิกเรียบร้อยแล้ว (รหัส ${requestId})`,
-        requestId: requestId,
-        timestamp: new Date().toISOString(),
-        syncedToCloud: Boolean(apiResult && apiResult.success),
-        factory: data.factory,
-        department: data.department || 'ส่วนกลาง',
-        requester: data.requester,
-        products: data.products,
-        note: data.note || '',
-        status: 'รออนุมัติ'
-      };
-
-      this.lastTransaction = {
-        action: 'saveRequest',
-        timestamp: new Date().toISOString(),
-        latency: elapsed,
-        endpoint: this.getEndpoint(),
-        requestPayload: {
-          action: 'saveRequest',
-          factory: data.factory,
-          department: data.department || '',
-          requester: data.requester,
-          products: data.products,
-          note: data.note || ''
-        },
-        responsePayload: responseData
-      };
-
-      this.lastInspectorData = {
-        endpoint: this.getEndpoint(),
-        action: 'saveRequest',
-        factory: data.factory,
-        timestamp: new Date().toISOString(),
-        latency: elapsed,
-        requestPayload: this.lastTransaction.requestPayload,
-        response: responseData
-      };
-
-      window.dispatchEvent(new CustomEvent('stockflow:requisition_sent', { detail: this.lastTransaction }));
-      window.dispatchEvent(new CustomEvent('stockflow:inspector', { detail: this.lastInspectorData }));
-
-      return responseData;
+      const url = new URL(this.getEndpoint());
+      // Match the supplied Gs backend: action=addRequest (not saveRequest).
+      url.searchParams.set('action','addRequest');
+      for(const field of ['factory','department','requester','note'])url.searchParams.set(field,data[field]||'');
+      url.searchParams.set('products',JSON.stringify(data.products));
+      url.searchParams.set('_t',Date.now());
+      let response;
+      try { response=await fetch(url.toString(),{method:'GET',mode:'cors',cache:'no-store',redirect:'follow'}); }
+      catch(e){throw new Error('ไม่ทราบผลการบันทึก Google Sheets — ตรวจสอบชีตก่อนส่งซ้ำ');}
+      let result;
+      try { result=await response.json(); } catch(e){throw new Error('Google Sheets ไม่ตอบ JSON — ตรวจสอบชีตก่อนส่งซ้ำ');}
+      if(!response.ok||!result?.success)throw new Error(result?.message||'Google Sheets ไม่ยืนยันการบันทึก');
+      return result;
     },
 
     updateStatus(connected, version, message) {
