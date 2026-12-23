@@ -12,16 +12,8 @@
 <meta property="og:type" content="website" />
 <meta name="twitter:card" content="summary_large_image" />
 
-<!-- ลิ้งก์เชื่อมต่อ 2 ไฟล์ API เพื่อเชื่อมโยงฐานข้อมูลภายนอก (config.js และ api.js) -->
-<script src="/config.js"></script>
-<script src="/api.js"></script>
-<script>
-// สคริปต์สำรองกรณีเปิดไฟล์ HTML โดยตรงแบบ Relative path
-if (!window.STOCKFLOW_CONFIG) {
-  document.write('<script src="config.js"><\/script>');
-  document.write('<script src="api.js"><\/script>');
-}
-</script>
+<!-- Vite bundles cloud.js and its config/API imports for Vercel. -->
+<script type="module" src="/cloud-entry.js"></script>
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
@@ -330,31 +322,128 @@ function seedDemo(){
  return demo;
 }
 
-function getLocal(){
-  try{
-    const saved=JSON.parse(localStorage.getItem(DEMO_KEY));
-    if(saved&&saved.items&&saved.factories?.length===23){
-      // หากยังไม่ได้รับการ Set Zero ให้ล้างยอดตัวอย่างออกทั้งหมดเพื่อเริ่มใช้งานจริง
-      if(!saved.isZeroedOut){
-        saved.balances={};
-        saved.transactions=[];
-        saved.isZeroedOut=true;
-        saved.mode='prod';
-        localStorage.setItem(DEMO_KEY,JSON.stringify(saved));
-      }
-      return saved;
-    }
-  }catch(e){}
-  return seedDemo();
+// Legacy local data is read only for intentional migration; never deleted or overwritten.
+let cloudRow=null, cloudSaving=false, cloudBlocked=false, cloudPolling=false, reqSending=false;
+function validInventory(value){
+  return value && Array.isArray(value.items) && Array.isArray(value.factories)
+    && Array.isArray(value.transactions) && value.balances && typeof value.balances==='object'
+    && value.items.every(i=>i && typeof i.id==='string' && Array.isArray(i.sizes));
 }
-
-function saveLocal(){
+function migrationPayload(source, requests=[]){
+  if(!validInventory(source))throw new Error('ไฟล์ข้อมูลเดิมไม่ถูกต้อง');
+  const {exportedAt,apiConfig,cachedRequisitions,...inventory}=source;
+  const incoming=Array.isArray(cachedRequisitions)?cachedRequisitions:requests;
+  const ids=new Set();
+  const migrated=incoming.map(r=>{const original=r.id;let id=original||'REQ-'+crypto.randomUUID();if(ids.has(id))id='REQ-'+crypto.randomUUID();ids.add(id);return {...r,id}});
+  return {inventory:{...inventory,mode:'cloud'},requests:migrated,headers:requisitionsHeaders,lastReqSync:null};
+}
+function legacyPayload(){
   try{
-    localStorage.setItem(DEMO_KEY,JSON.stringify(state));
-  }catch(e){
-    toast('พื้นที่จัดเก็บของเบราว์เซอร์เต็ม โปรดสำรองข้อมูล',true);
+    const data=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');
+    const cache=JSON.parse(localStorage.getItem('forge_cached_requests')||'{}');
+    return data&&validInventory(data)?migrationPayload(data,Array.isArray(cache.items)?cache.items:[]):null;
+  }catch(e){return null}
+}
+function snapshot(){
+  return structuredClone({inventory:{...state,mode:'cloud'},requests:requisitions,headers:requisitionsHeaders,lastReqSync});
+}
+function applyCloudRow(row){
+  if(!row || !validInventory(row.payload?.inventory) || !Array.isArray(row.payload.requests))throw new Error('ข้อมูลในฐานข้อมูลไม่สมบูรณ์');
+  cloudRow=structuredClone(row);
+  state=structuredClone(row.payload.inventory);
+  state.mode='cloud';
+  imageCache=state.demoImages||{};
+  requisitions=structuredClone(row.payload.requests);
+  requisitionsHeaders=row.payload.headers||requisitionsHeaders;
+  lastReqSync=row.payload.lastReqSync||null;
+  cloudBlocked=false;
+}
+async function saveLocal(){
+  if(!cloudRow||cloudBlocked||cloudSaving){
+    if(cloudRow)applyCloudRow(cloudRow);
+    cloudBlocked=true;
+    throw new Error('ยังไม่พร้อมบันทึก กรุณากดซิงค์ฐานข้อมูลก่อนทำรายการใหม่');
   }
+  cloudSaving=true;
+  try{
+    const row=await window.ForgeCloud.save(snapshot(),cloudRow.revision);
+    applyCloudRow(row);
+  }catch(e){
+    const known=e.latest||cloudRow;
+    if(known)applyCloudRow(known);
+    cloudBlocked=!e.latest;
+    closeModal();
+    render();
+    throw new Error((e.message||'บันทึกไม่สำเร็จ') + (cloudBlocked?' — กรุณาซิงค์เพื่อตรวจสอบผลก่อนทำรายการซ้ำ':' — โหลดข้อมูลล่าสุดแล้ว'));
+  }finally{cloudSaving=false;updateStatusInUI()}
 }
+function cloudGate(title,body){
+  document.querySelector('#app').innerHTML=`<main style="min-height:100vh;display:grid;place-items:center;padding:24px"><section class="panel panel-pad" style="width:min(100%,520px);padding:28px"><div class="eyebrow">FORGE STOCK FUTURE X · CLOUD</div><h2 style="margin:12px 0 18px">${title}</h2>${body}<p id="cloudGateError" style="color:#ff8a9d;white-space:pre-wrap"></p></section></main>`;
+}
+function gateError(e){const el=document.querySelector('#cloudGateError');if(el)el.textContent=e.message||String(e)}
+function loginGate(){
+  cloudRow=null;
+  state={items:[],factories:[],transactions:[],balances:{},mode:'cloud'};
+  requisitions=[];imageCache={};
+  if(!window.ForgeCloud?.configured){
+    cloudGate('ยังไม่ได้เชื่อมต่อ Supabase','<p>กรุณาตั้งค่า VITE_SUPABASE_URL และ VITE_SUPABASE_PUBLISHABLE_KEY ใน Vercel แล้ว Deploy ใหม่ ข้อมูลเดิมในเครื่องยังคงอยู่</p>');
+    return;
+  }
+  cloudGate('เข้าสู่ระบบคลังกลาง',`<form id="cloudLogin" style="display:grid;gap:12px"><label>อีเมล<input class="filter-select" style="width:100%;margin-top:6px" name="email" type="email" autocomplete="username" required></label><label>รหัสผ่าน<input class="filter-select" style="width:100%;margin-top:6px" name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">เข้าสู่ระบบ</button></form><p class="hint" style="margin-top:15px">ใช้บัญชีผู้ดูแลเดียวกันทุกอุปกรณ์เพื่อเข้าถึงคลังข้อมูลเดียวกัน</p>`);
+  document.querySelector('#cloudLogin').addEventListener('submit',async e=>{
+    e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;
+    const data=new FormData(form);
+    try{await window.ForgeCloud.login(data.get('email'),data.get('password'));form.reset();await openCloud();}
+    catch(err){gateError(err)}finally{button.disabled=false}
+  });
+}
+function migrationGate(){
+  const old=legacyPayload();
+  cloudGate('ตั้งค่าคลังกลางครั้งแรก',`<p>ยังไม่มีข้อมูลใน Supabase กรุณาเลือกข้อมูลจริงที่ถูกต้องที่สุดเพียงครั้งเดียว โดยควรเลือกจากเครื่องที่ใช้งานเก็บสต็อกเดิม</p><div style="display:grid;gap:12px;margin-top:20px">${old?`<button class="btn primary" id="migrateBrowser">ใช้ข้อมูลเดิมจากเครื่องนี้ (สินค้า ${old.inventory.items.length} รายการ / ประวัติ ${old.inventory.transactions.length} รายการ)</button>`:''}<label>หรือเลือกไฟล์ JSON สำรองจากเว็บเดิม<input id="cloudImport" type="file" accept=".json,application/json" style="display:block;margin-top:8px;max-width:100%"></label><button id="migrateFile" class="btn">นำเข้าไฟล์สำรอง JSON</button><button id="migrateEmpty" class="btn warn">สร้างคลังใหม่ ยอดเริ่มต้น 0</button><button id="migrationLogout" class="btn flat">ออกจากระบบ</button></div><p class="hint">ไม่ลบข้อมูลเดิมในเบราว์เซอร์ การเปิดจากเครื่องอื่นหลังนำเข้าจะอ่านข้อมูลกลางโดยอัตโนมัติ</p>`);
+  async function init(payload){
+    if(cloudSaving)return;
+    if(!confirm('ยืนยันใช้ข้อมูลชุดนี้เป็นฐานข้อมูลกลาง?'))return;
+    cloudSaving=true;
+    try{const row=await window.ForgeCloud.initialize(payload);applyCloudRow(row);showCloudApp();}
+    catch(e){
+      const existing=await window.ForgeCloud.read().catch(()=>null);
+      if(existing){applyCloudRow(existing);showCloudApp();toast('มีคลังกลางแล้ว ระบบเปิดข้อมูลเดิมจาก Supabase');}
+      else gateError(e);
+    }finally{cloudSaving=false}
+  }
+  document.querySelector('#migrateBrowser')?.addEventListener('click',()=>init(old));
+  document.querySelector('#migrateFile').addEventListener('click',async ()=>{
+    try{const file=document.querySelector('#cloudImport').files[0];if(!file)throw new Error('เลือกไฟล์ JSON ก่อน');await init(migrationPayload(JSON.parse(await file.text())));}
+    catch(e){gateError(e)}
+  });
+  document.querySelector('#migrateEmpty').addEventListener('click',()=>init(migrationPayload(seedDemo())));
+  document.querySelector('#migrationLogout').addEventListener('click',async()=>{await window.ForgeCloud.logout();loginGate()});
+}
+async function openCloud(){
+  const row=await window.ForgeCloud.read();
+  if(!row){migrationGate();return}
+  applyCloudRow(row);showCloudApp();
+}
+function showCloudApp(){
+  resetInventoryDelete();drawShell();drawSidebar();render();
+  window.StockFlowAPI?.checkConnection().catch(()=>{});
+  updateStatusInUI();
+  setTimeout(()=>{if(cloudRow&&!cloudBlocked)loadRequisitions(true)},100);
+}
+async function refreshCloud(silent=false){
+  if(!cloudRow||cloudSaving||cloudPolling||busy||reqLoading||reqSending)return;
+  if(silent&&(page==='transactions'||inventoryDeleteMode||document.querySelector('#overlay')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)))return;
+  cloudPolling=true;
+  try{
+    const row=await window.ForgeCloud.read();
+    if(!row)throw new Error('ไม่พบข้อมูลคลังกลาง');
+    if(row.revision!==cloudRow.revision||cloudBlocked){applyCloudRow(row);if(!silent)closeModal();render();}
+    cloudBlocked=false;
+    if(!silent)toast('ซิงค์ข้อมูลคลังกลางเรียบร้อย');
+  }catch(e){cloudBlocked=true;if(!silent)toast('ซิงค์ไม่สำเร็จ: '+e.message,true)}
+  finally{cloudPolling=false;updateStatusInUI()}
+}
+setInterval(()=>refreshCloud(true),15000);
 
 const PRODUCT_MASTER = [
   { code: "UNI-SHORT", name: "เสื้อช็อปแขนสั้น", sizes: ["SS", "S", "M", "L", "XL", "2XL", "3XL"] },
@@ -364,227 +453,50 @@ const PRODUCT_MASTER = [
   { code: "UNI-HAT", name: "หมวก", sizes: ["ไม่มีไซส์"] }
 ];
 
-function seedInitialRequisitions() {
-  return [
-    {
-      id: 'REQ-BP01-101',
-      timestamp: '2026-10-14 09:15',
-      region: 'บางพลี',
-      factory: 'โรงงานบางพลี',
-      department: 'ฝ่ายผลิต กะ 1',
-      requester: 'สมชาย สุขุม',
-      product: 'เสื้อช็อปแขนสั้น',
-      size: 'L',
-      qty: 2,
-      note: 'ขอเบิกด่วนสต็อกขาดกะเช้า',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานบางพลี',
-        department: 'ฝ่ายผลิต กะ 1',
-        requester: 'สมชาย สุขุม',
-        products: [{ name: 'เสื้อช็อปแขนสั้น', size: 'L', quantity: 2 }],
-        note: 'ขอเบิกด่วนสต็อกขาดกะเช้า'
-      }
-    },
-    {
-      id: 'REQ-CB01-102',
-      timestamp: '2026-10-14 08:40',
-      region: 'อมตะ',
-      factory: 'โรงงานชลบุรี',
-      department: 'แผนกซ่อมบำรุง',
-      requester: 'วิภาดา ใจดี',
-      product: 'เสื้อช็อปแขนยาว',
-      size: 'XL',
-      qty: 3,
-      note: 'ขอเบิกสำหรับทีมช่างซ่อมหน้างาน',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานชลบุรี',
-        department: 'แผนกซ่อมบำรุง',
-        requester: 'วิภาดา ใจดี',
-        products: [{ name: 'เสื้อช็อปแขนยาว', size: 'XL', quantity: 3 }],
-        note: 'ขอเบิกสำหรับทีมช่างซ่อมหน้างาน'
-      }
-    },
-    {
-      id: 'REQ-RS01-103',
-      timestamp: '2026-10-13 16:20',
-      region: 'รังสิต',
-      factory: 'โรงงานรังสิต',
-      department: 'ฝ่ายประกันคุณภาพ (QA)',
-      requester: 'อานนท์ วงศ์ษา',
-      product: 'กางเกง',
-      size: 'M',
-      qty: 2,
-      note: 'ชุดทดแทนตัวเก่าที่ชำรุด',
-      status: 'จ่ายแล้ว',
-      approver: 'คลังกลาง (ADMIN)',
-      processedDate: '2026-10-13 17:00',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานรังสิต',
-        department: 'ฝ่ายประกันคุณภาพ (QA)',
-        requester: 'อานนท์ วงศ์ษา',
-        products: [{ name: 'กางเกง', size: 'M', quantity: 2 }],
-        note: 'ชุดทดแทนตัวเก่าที่ชำรุด'
-      }
-    },
-    {
-      id: 'REQ-BP01-104',
-      timestamp: '2026-10-13 14:10',
-      region: 'บางพลี',
-      factory: 'โรงงานบางพลี',
-      department: 'แผนกพัสดุและคลังย่อย',
-      requester: 'ปิยะ รัตนชัย',
-      product: 'ปลอกแขน',
-      size: 'ไม่มีไซส์',
-      qty: 15,
-      note: 'ขอเบิกงานเชื่อมและประกอบงานโลหะ',
-      status: 'จ่ายแล้ว',
-      approver: 'คลังกลาง (ADMIN)',
-      processedDate: '2026-10-13 15:30',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานบางพลี',
-        department: 'แผนกพัสดุและคลังย่อย',
-        requester: 'ปิยะ รัตนชัย',
-        products: [{ name: 'ปลอกแขน', size: 'ไม่มีไซส์', quantity: 15 }],
-        note: 'ขอเบิกงานเชื่อมและประกอบงานโลหะ'
-      }
-    },
-    {
-      id: 'REQ-AM01-105',
-      timestamp: '2026-10-13 11:05',
-      region: 'อมตะ',
-      factory: 'อมตะ มิตซูแอร์',
-      department: 'สายการผลิตเครื่องปรับอากาศ',
-      requester: 'สุรชัย มั่นคง',
-      product: 'หมวก',
-      size: 'ไม่มีไซส์',
-      qty: 10,
-      note: 'แจกพนักงานใหม่ประจำสายการผลิต',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'อมตะ มิตซูแอร์',
-        department: 'สายการผลิตเครื่องปรับอากาศ',
-        requester: 'สุรชัย มั่นคง',
-        products: [{ name: 'หมวก', size: 'ไม่มีไซส์', quantity: 10 }],
-        note: 'แจกพนักงานใหม่ประจำสายการผลิต'
+function reqSignature(r){
+  return JSON.stringify([r.factory,r.timestamp,r.region,r.department,r.requester,r.product,r.size,Number(r.qty),r.note].map(v=>String(v??'').trim()));
+}
+function closedRequest(r){return ['จ่ายแล้ว','ปฏิเสธ','ไม่อนุมัติ','ไม่พบในชีต'].includes(r?.status)}
+async function loadRequisitions(force=false){
+  if(reqLoading||cloudSaving||cloudBlocked)return false;
+  reqLoading=true;
+  try{
+    const res=await window.StockFlowAPI.getAllRequests();
+    if(!res.success||!Array.isArray(res.data)||Object.keys(res.byFactory||{}).length!==3)throw new Error('Google Sheets ตอบกลับไม่ครบทั้ง 3 เขต — ไม่เปลี่ยนข้อมูลเดิม');
+    const buckets=new Map();
+    const removed=new Map();
+    for(const r of state.rejectedHistory||[]){const k=reqSignature(r);removed.set(k,(removed.get(k)||0)+1)}
+    requisitions.forEach(r=>{const k=reqSignature(r),q=buckets.get(k)||[];q.push(r);buckets.set(k,q)});
+    const imported=[];
+    for(const row of res.data){
+      const k=reqSignature(row),old=buckets.get(k)?.shift();
+      if((removed.get(k)||0)>0&&!old){removed.set(k,removed.get(k)-1);continue;}
+      if(old){
+        // Status of requests handled in central stock must not be reverted by Sheets sync.
+        imported.push({...row,id:old.id,...(['จ่ายแล้ว','ปฏิเสธ','ไม่อนุมัติ'].includes(old.status)?{status:old.status,approver:old.approver,processedDate:old.processedDate}:{} )});
+      }else{
+        imported.push({...row,id:'SHEET-'+crypto.randomUUID()});
       }
     }
-  ];
-}
-
-function saveRequisitionsCache() {
-  try {
-    localStorage.setItem('forge_cached_requests', JSON.stringify({
-      updatedAt: new Date().toISOString(),
-      headers: requisitionsHeaders,
-      items: requisitions
-    }));
-  } catch (e) {}
-}
-
-async function loadRequisitions(force = false) {
-  if (reqLoading && !force) return;
-  reqLoading = true;
-  
-  try {
-    const cached = JSON.parse(localStorage.getItem('forge_cached_requests') || '{}');
-    if (cached && Array.isArray(cached.items) && cached.items.length) {
-      requisitions = cached.items;
-      if (cached.headers) requisitionsHeaders = cached.headers;
-      lastReqSync = cached.updatedAt;
+    // Keep old unmatched requests/history (source rows may have been removed or edited).
+    for(const remaining of buckets.values())for(const r of remaining){
+      // Unmatched pending Sheet rows are not eligible to issue until the source reappears.
+      imported.push((r.raw||r.sheetRow)&&!closedRequest(r)?{...r,status:'ไม่พบในชีต'}:r);
     }
-  } catch (e) {}
-
-  if (!requisitions.length) {
-    requisitions = seedInitialRequisitions();
-    saveRequisitionsCache();
-  }
-
-  if (window.StockFlowAPI) {
-    try {
-      const res = await window.StockFlowAPI.getAllRequests();
-      if (res && res.success && Array.isArray(res.data) && res.data.length) {
-        const activeList = [];
-        res.data.forEach(r => {
-          if (r.status === 'ปฏิเสธ' || r.status === 'ไม่อนุมัติ') {
-            const alreadyInHistory = state.transactions.some(t => t.referenceNo === r.id && t.type === 'REJECT');
-            if (!alreadyInHistory) {
-              state.transactions.push({
-                id: 'REJ-' + (r.id ? r.id.replace(/[^a-zA-Z0-9]/g, '') : Date.now().toString(36).toUpperCase()),
-                timestamp: r.timestamp || new Date().toISOString(),
-                type: 'REJECT',
-                itemId: 'P001',
-                customItemName: r.product,
-                size: r.size || 'FREE',
-                qty: Number(r.qty) || 1,
-                before: 0,
-                after: 0,
-                delta: 0,
-                factoryId: '',
-                factoryName: r.factory || r.region,
-                recipientName: r.requester,
-                department: r.department,
-                referenceNo: r.id,
-                note: `[ปฏิเสธจาก Google Sheets] ${r.note || 'ไม่อนุมัติ'} (ผู้ขอ: ${r.requester})`,
-                operator: r.approver || 'แอดมิน'
-              });
-              saveLocal();
-            }
-          } else {
-            activeList.push(r);
-          }
-        });
-        requisitions = activeList;
-        if (res.headers) requisitionsHeaders = res.headers;
-        lastReqSync = new Date().toISOString();
-        saveRequisitionsCache();
-        if (page === 'requisitions') render();
-      }
-    } catch (e) {
-      console.warn('[REQUISITIONS SYNC]', e.message);
-    }
-  }
-  reqLoading = false;
-  drawSidebar();
+    requisitions=imported;
+    if(res.headers?.length)requisitionsHeaders=res.headers;
+    lastReqSync=new Date().toISOString();
+    await saveLocal();
+    render();return true;
+  }catch(e){toast('ซิงค์ Google Sheets ไม่สำเร็จ: '+e.message,true);return false}
+  finally{reqLoading=false;drawSidebar()}
 }
-
 async function boot(){
-  resetInventoryDelete();
-  drawShell();
-  document.querySelector('#view').innerHTML=`<div class="loading">${ico('refresh','spinning')} <span style="margin-left:12px">กำลังเตรียมระบบและซิงค์ AI Operating System...</span></div>`;
-  
-  state = getLocal();
-  imageCache = state.demoImages || {};
-  drawSidebar();
-  render();
-
-  if (window.StockFlowAPI) {
-    try {
-      const isOnline = await window.StockFlowAPI.checkConnection();
-      if (isOnline) {
-        state.mode = 'api';
-        drawSidebar();
-        await loadRequisitions();
-        toast('เชื่อมต่อ StockFlow API สำเร็จ พร้อมประมวลผลข้อมูล AI สด');
-      }
-    } catch (e) {
-      console.log('[API Notice]', e.message);
-    }
+  loginGate();
+  if(window.ForgeCloud?.configured&&window.ForgeCloud.session){
+    try{await openCloud()}catch(e){loginGate();gateError(e)}
   }
 }
-
 window.addEventListener('stockflow:status', (e) => {
   if (e.detail) {
     apiStatus = e.detail;
@@ -592,31 +504,17 @@ window.addEventListener('stockflow:status', (e) => {
   }
 });
 
-function updateStatusInUI() {
-  const pulse = document.querySelector('#sidebarStatusPulse');
-  const title = document.querySelector('#sidebarStatusTitle');
-  const sub = document.querySelector('#sidebarStatusSub');
-  const modeBadge = document.querySelector('#modeBadge');
-  
-  if (apiStatus.connected) {
-    if (pulse) { pulse.className = 'status-pulse'; }
-    if (title) { title.textContent = 'API ONLINE (CLOUD)'; }
-    if (sub) { sub.textContent = `เชื่อมต่อ Apps Script (${apiStatus.latency||0}ms)`; }
-    if (modeBadge) {
-      modeBadge.innerHTML = `${ico('link')} API v${apiStatus.apiVersion||'7.0'}`;
-      modeBadge.style.cssText = 'border-color:#2a785d;background:#153d33;color:#85ffd4';
-    }
-  } else {
-    if (pulse) { pulse.className = 'status-pulse warn'; }
-    if (title) { title.textContent = 'LOCAL CACHE / READY'; }
-    if (sub) { sub.textContent = apiStatus.message || 'พร้อมซิงค์เมื่อเชื่อมต่อ'; }
-    if (modeBadge) {
-      modeBadge.innerHTML = `${ico('info')} LOCAL DEMO`;
-      modeBadge.style.cssText = '';
-    }
+function updateStatusInUI(){
+  const ready=!!cloudRow&&!cloudBlocked;
+  const pulse=document.querySelector('#sidebarStatusPulse'),title=document.querySelector('#sidebarStatusTitle'),sub=document.querySelector('#sidebarStatusSub'),badge=document.querySelector('#modeBadge');
+  if(pulse)pulse.className='status-pulse'+(ready?'':' warn');
+  if(title)title.textContent=ready?'SUPABASE CLOUD':'CLOUD NOT READY';
+  if(sub)sub.textContent=ready?'คลังกลาง · Google Sheets '+(apiStatus.connected?'ออนไลน์':'ยังไม่เชื่อมต่อ'):'กดซิงค์เพื่อตรวจสอบการเชื่อมต่อ';
+  if(badge){
+    badge.innerHTML=ready?`${ico('refresh')} CLOUD · v${cloudRow.revision}`:`${ico('alert')} ซิงค์ฐานข้อมูล`;
+    badge.style.cssText=ready?'border-color:#2a785d;background:#153d33;color:#85ffd4':'';
   }
 }
-
 function rebuildBalances(){
   const b={};
   state.transactions.forEach(t=>{
@@ -715,9 +613,9 @@ function drawShell(){
         </div>
         <div class="top-actions">
           <button class="btn small" data-action="openInspector" style="border-color:#387b99;background:#11334c;color:#8be3ff" title="เปิดหน้าต่างตรวจสอบข้อมูลสดจาก API">${ico('link')} API INSPECTOR</button>
-          <button class="demo-warning" id="modeBadge" data-action="checkApi" title="คลิกเพื่อทดสอบการเชื่อมต่อ API">${ico('info')} CHECKING API...</button>
+          <button class="demo-warning" id="modeBadge" data-action="cloudRefresh" title="ซิงค์ฐานข้อมูลกลาง">${ico('info')} CHECKING API...</button>
           <button class="icon-button" data-action="showAlerts" title="การแจ้งเตือน">${ico('bell')}<span class="notif-dot" id="alertDot"></span></button>
-          <span class="avatar" title="ผู้ดูแลระบบคลัง">AD</span>
+          <button class="btn small" data-action="cloudLogout" title="ออกจากระบบ">ออกจากระบบ</button>
         </div>
       </header>
       <main id="view"></main>
@@ -751,10 +649,10 @@ function drawSidebar(){
   </nav>
   <div class="sidebar-bottom">
     <div class="mini-status" id="sidebarMiniStatus" style="cursor:pointer" data-action="openSettings">
-      <span class="status-pulse ${apiStatus.connected?'':'warn'}" id="sidebarStatusPulse"></span>
+      <span class="status-pulse ${cloudRow&&!cloudBlocked?'':'warn'}" id="sidebarStatusPulse"></span>
       <span style="min-width:0;flex:1">
-        <b id="sidebarStatusTitle">${apiStatus.connected?'API ONLINE (CLOUD)':'LOCAL CACHE / READY'}</b>
-        <small id="sidebarStatusSub">${apiStatus.connected?`เชื่อมต่อ Apps Script (${apiStatus.latency||0}ms)`:'ลิ้งก์ config.js & api.js แล้ว'}</small>
+        <b id="sidebarStatusTitle">${cloudRow&&!cloudBlocked?'SUPABASE CLOUD':'CLOUD NOT READY'}</b>
+        <small id="sidebarStatusSub">${cloudRow&&!cloudBlocked?'ข้อมูลคลังกลาง':'กรุณาซิงค์ฐานข้อมูล'}</small>
       </span>
     </div>
     <div class="copyright">FUTURE X V3.0 &nbsp;•&nbsp; 23 FACTORIES / 5 ZONES</div>
@@ -1103,12 +1001,12 @@ function renderRequisitions() {
   }
 
   const dispensedCount = requisitions.filter(r => r.status === 'จ่ายแล้ว').length;
-  const pendingCount = requisitions.filter(r => r.status !== 'จ่ายแล้ว').length;
+  const pendingCount = requisitions.filter(r => !closedRequest(r)).length;
 
   const rejectedCount = state.transactions.filter(t => t.type === 'REJECT').length;
 
   return `
-  ${pageHead('API DATA LINK / REQUISITIONS','คำขอเบิกจากโรงงาน (API)','ข้อมูลรายการขอเบิกที่ส่งเข้ามาจาก Google Sheets แบบเรียลไทม์ (action=getRequests)',
+  ${pageHead('API DATA LINK / REQUISITIONS','คำขอเบิกจากโรงงาน (API)','ข้อมูลคำขอจาก Google Sheets · สถานะจ่าย/ปฏิเสธในคลังกลาง Supabase',
     btn('ส่งคำขอเบิกใหม่เข้า API','plus','openNewReqModal','primary') +
     btn('ดึงข้อมูลสดจาก API','refresh','syncRequests') +
     btn('ประวัติรายการที่ปฏิเสธ','clock','viewRejectedHistory') +
@@ -1119,7 +1017,7 @@ function renderRequisitions() {
     <div class="panel report-card">
       <p>คำขอเบิกที่ใช้งานอยู่</p>
       <b style="color:var(--aqua)">${fmt(requisitions.length)}</b>
-      <small>ดึงสดจาก Google Sheets ทุกโรงงาน</small>
+      <small>ซิงค์จาก Google Sheets เดิม</small>
     </div>
     <div class="panel report-card">
       <p>ตัดจ่ายสต็อกแล้ว</p>
@@ -1151,7 +1049,7 @@ function renderRequisitions() {
     </select>
     <select id="reqStatusSelect" class="filter-select">
       <option value="ALL">ทุกสถานะ</option>
-      <option value="จ่ายแล้ว" ${reqStatusFilter==='จ่ายแล้ว'?'selected':''}>จ่ายแล้ว (ตัดสต็อกแล้ว)</option>
+      <option value="จ่ายแล้ว" ${reqStatusFilter==='จ่ายแล้ว'?'selected':''}>จ่ายแล้ว</option>
       <option value="รออนุมัติ" ${reqStatusFilter==='รออนุมัติ'?'selected':''}>รออนุมัติ / อื่นๆ</option>
     </select>
   </div>
@@ -1198,15 +1096,15 @@ function renderRequisitions() {
               <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis" title="${esc(r.note)}">${esc(r.note || '—')}</td>
               <td>
                 <span class="pill ${r.status==='จ่ายแล้ว'?'':'warn'}" style="${r.status==='จ่ายแล้ว'?'border-color:#2a785d;color:#7affd6;background:#153d33':''}">
-                  ${r.status==='จ่ายแล้ว' ? `${ico('check')} จ่ายแล้ว (ตัดสต็อกแล้ว)` : `${ico('clock')} ${esc(r.status || 'รออนุมัติ')}`}
+                  ${r.status==='จ่ายแล้ว' ? `${ico('check')} จ่ายแล้ว` : `${ico('clock')} ${esc(r.status || 'รออนุมัติ')}`}
                 </span>
               </td>
               <td><small>${esc(r.approver || '—')} ${r.processedDate ? '<br>'+esc(r.processedDate) : ''}</small></td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center">
-                  ${r.status === 'จ่ายแล้ว' ? `
-                    <span class="pill success" style="font-size:11px;padding:3px 8px;border-color:#2a785d;color:#7affd6;background:#153d33;white-space:nowrap" title="รายการนี้ตัดสต็อกเรียบร้อยแล้ว">
-                      ${ico('check')} ตัดสต็อกแล้ว
+                  ${closedRequest(r) ? `
+                    <span class="pill success" style="font-size:11px;padding:3px 8px;border-color:#2a785d;color:#7affd6;background:#153d33;white-space:nowrap" title="คำขอนี้ไม่สามารถตัดจ่ายซ้ำได้">
+                      ${ico('check')} ${esc(r.status)}
                     </span>
                   ` : `
                     <button class="btn small primary" data-action="fulfillReqInstant" data-id="${esc(r.id)}" title="อนุมัติจ่ายแล้ว และตัดสต็อกคลังกลางทันที" style="white-space:nowrap">
@@ -1329,19 +1227,19 @@ function nextInventoryDeleteConfirm(){
       <button class="btn inventory-delete-btn" data-action="inventoryDeleteCommit">${ico('trash')} ยืนยันลบจริง (${fmt(items.length)} รายการ)</button>
     </div>`);
 }
-function commitInventoryDelete(){
+async function commitInventoryDelete(){
   if(inventoryDeleteStage!==2)return;
   const items=validateInventoryDeleteDraft();
   if(!items)return;
   const ids=new Set(items.map(p=>p.id)),now=new Date().toISOString();
   const next={...state,items:state.items.map(p=>ids.has(p.id)?{...p,active:false,deletedAt:now,updatedAt:now}:p)};
   try{
-    localStorage.setItem(DEMO_KEY,JSON.stringify(next));
+    state=next;
+    await saveLocal();
   }catch(e){
-    toast('บันทึกการลบไม่สำเร็จ สินค้ายังไม่ได้ถูกลบ กรุณาสำรองข้อมูลและลองใหม่',true);
+    toast('ไม่สามารถยืนยันการลบ: '+e.message,true);
     return;
   }
-  state=next;
   resetInventoryDelete();
   closeModal();
   render();
@@ -1965,6 +1863,7 @@ function renderSettings(){
   const apiUrl = window.STOCKFLOW_CONFIG?.apiUrl || window.STOCKFLOW_API_URL || '';
   return `
   ${pageHead('SYSTEM & API / 07','ตั้งค่าระบบ & API Inspector','การเชื่อมต่อ 2 ไฟล์ (config.js & api.js) และตรวจสอบข้อมูลดิบจาก API')}
+  <section class="panel panel-pad" style="margin-bottom:16px"><div class="panel-title"><h3>ฐานข้อมูลคลังกลาง Supabase</h3><b>${cloudBlocked?'ต้องซิงค์ใหม่':'ออนไลน์ · Revision '+cloudRow?.revision}</b></div><p class="hint">ยอดสต็อก สินค้า รูปภาพ ประวัติ และสถานะการดำเนินการร่วมกันทุกเครื่อง ส่วนคำขอเบิกดึงจาก Google Sheets เดิม</p><div class="action-row">${btn('ซิงค์ฐานข้อมูลกลาง','refresh','cloudRefresh','primary')}${btn('ออกจากระบบ','x','cloudLogout')}</div></section>
   <div class="settings-grid">
     <section class="panel panel-pad">
       <div class="panel-title"><h3>สถานะการเชื่อมต่อ API (2 ไฟล์)</h3>${ico('link')}</div>
@@ -1979,7 +1878,7 @@ function renderSettings(){
       <div class="settings-line">
         <span>สถานะเซิร์ฟเวอร์</span>
         <b style="color:${apiStatus.connected?'var(--green)':'var(--orange)'}">
-          ${apiStatus.connected?'CONNECTED (ออนไลน์)':'OFFLINE / LOCAL CACHE'}
+          ${apiStatus.connected?'CONNECTED (ออนไลน์)':'GOOGLE SHEETS OFFLINE'}
         </b>
       </div>
       <div class="settings-line">
@@ -1998,8 +1897,8 @@ function renderSettings(){
       <div style="margin-top:15px">
         <label style="font-size:11px;font-weight:700;color:#9cb5c6;display:block;margin-bottom:6px">Google Apps Script Web App URL (ลงท้ายด้วย /exec):</label>
         <div style="display:flex;gap:8px">
-          <input id="settingApiUrl" value="${esc(apiUrl)}" style="font-size:11px;font-family:monospace;background:#061424;border:1px solid #234c6e;color:#b2ebff;border-radius:8px;padding:8px 12px;flex:1">
-          <button class="btn primary small" data-action="saveApiUrl">${ico('check')} บันทึก</button>
+          <input id="settingApiUrl" readonly value="${esc(apiUrl)}" style="font-size:11px;font-family:monospace;background:#061424;border:1px solid #234c6e;color:#b2ebff;border-radius:8px;padding:8px 12px;flex:1">
+          <span class="hint">ตั้งค่าที่ config.js เพื่อให้ทุกเครื่องใช้ URL เดียวกัน</span>
         </div>
       </div>
       <div class="action-row" style="margin-top:14px">
@@ -2020,7 +1919,7 @@ function renderSettings(){
       </div>
       <div class="divider"></div>
       <div class="action-row">
-        ${btn('รีเซ็ตข้อมูลตัวอย่างกลับเป็นค่าเริ่มต้น','refresh','resetDemoConfirm','warn')}
+        <p class="hint">ปิดการรีเซ็ตข้อมูลทั้งระบบในโหมดคลังกลางเพื่อป้องกันประวัติสูญหาย ใช้ตรวจนับ (COUNT) เพื่อปรับยอด</p>
       </div>
     </section>
   </div>
@@ -2260,6 +2159,7 @@ function updateLiveReqPayload() {
 }
 
 async function submitNewRequisition() {
+  if(cloudBlocked||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
   const fac = document.getElementById('reqFormFactory')?.value;
   const dept = document.getElementById('reqFormDept')?.value;
   const requester = document.getElementById('reqFormRequester')?.value;
@@ -2295,77 +2195,24 @@ async function submitNewRequisition() {
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `${ico('refresh', 'spinning')} กำลังส่งข้อมูลไปยัง Google Apps Script...`;
+    btn.innerHTML = `${ico('refresh', 'spinning')} กำลังส่งคำขอไป Google Sheets...`;
   }
 
   try {
-    const t0 = performance.now();
-    let response;
-    if (window.StockFlowAPI && typeof window.StockFlowAPI.saveRequest === 'function') {
-      response = await window.StockFlowAPI.saveRequest(payload);
-    } else {
-      await new Promise(r => setTimeout(r, 400));
-      response = {
-        success: true,
-        message: 'บันทึกคำขอเบิกเรียบร้อยแล้ว',
-        requestId: 'REQ-' + (fac.replace(/โรงงาน/g, '').trim() || 'FAC') + '-' + Date.now().toString(36).toUpperCase(),
-        timestamp: new Date().toISOString()
-      };
+    reqSending=true;
+    const response=await window.StockFlowAPI.saveRequest(payload);
+    if(!response?.success)throw new Error(response?.message||'Google Sheets ไม่ยืนยันการบันทึก');
+    if(resultBox){
+      resultBox.style.display='block';
+      resultBox.textContent='Google Sheets ยืนยันรับคำขอแล้ว กำลังซิงค์รายการเข้าสู่คลังกลาง';
     }
-    const elapsed = Math.round(performance.now() - t0);
+    reqSending=false;
+    const synced=await loadRequisitions(true);
+    closeModal();render();
+    toast(synced?'บันทึกคำขอ Google Sheets และซิงค์สำเร็จ':'Google Sheets ยืนยันบันทึกแล้ว แต่ซิงค์ยังไม่สำเร็จ — กดดึงข้อมูลสด ห้ามส่งคำขอซ้ำ',!synced);
 
-    const nowTh = new Intl.DateTimeFormat('th-TH', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(new Date());
-    const newItems = products.map((p, idx) => ({
-      id: `${response.requestId || 'REQ'}-${idx + 1}`,
-      timestamp: nowTh,
-      region: byId(state.factories, fac)?.region || fac,
-      factory: fac,
-      department: dept,
-      requester: requester,
-      product: p.name,
-      size: p.size,
-      qty: p.quantity,
-      note: note,
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: fac,
-        department: dept,
-        requester: requester,
-        products: [p],
-        note: note
-      }
-    }));
-
-    requisitions.unshift(...newItems);
-    saveRequisitionsCache();
-
-    if (resultBox) {
-      resultBox.style.display = 'block';
-      resultBox.innerHTML = `
-        <div style="background:#092e21;border:1px solid #1a825b;border-radius:10px;padding:12px;margin-top:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#6affc4">${ico('check')} ส่งคำขอเบิกเข้า API สำเร็จ! (${elapsed}ms)</b>
-            <span class="pill" style="background:#134433;color:#85ffd4">HTTP 200 OK</span>
-          </div>
-          <p style="font-size:11px;color:#c9f9e7;margin:0 0 8px 0">${esc(response.message)} (รหัส ${esc(response.requestId)})</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn small primary" onclick="closeModal(); go('requisitions');">
-              ${ico('inbox')} ไปที่หน้าคำขอเบิกเพื่อตัดจ่ายสต็อก
-            </button>
-            <button type="button" class="btn small" onclick="closeModal(); render();">
-              ปิดหน้าต่าง
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    toast(`ส่งคำขอเบิกเข้า API สำเร็จ! (รหัส ${response.requestId || ''})`);
-    render();
   } catch (err) {
+    reqSending=false;
     toast(`เกิดข้อผิดพลาดในการส่ง API: ${err.message}`, true);
     if (btn) {
       btn.disabled = false;
@@ -2374,9 +2221,10 @@ async function submitNewRequisition() {
   }
 }
 
-function doRejectRequisition(reqId, reason) {
+async function doRejectRequisition(reqId, reason) {
+  if(cloudBlocked||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
   const req = requisitions.find(r => r.id === reqId);
-  if (!req) {
+  if (!req || closedRequest(req)) {
     closeModal();
     return;
   }
@@ -2389,6 +2237,7 @@ function doRejectRequisition(reqId, reason) {
   
   const size = (matched && matched.sizes.includes(req.size)) ? req.size : (matched?.sizes[0] || req.size || 'FREE');
   const fac = state.factories.find(f => f.name.includes(req.factory) || f.region.includes(req.region || req.factory));
+  if(!matched){toast("ไม่พบสินค้าที่เกี่ยวข้อง",true);return}
   const currentStock = stock(matched.id, size);
   
   // 1. บันทึกลงในประวัติ (Audit Trail / Transactions) ว่า "ปฏิเสธ" (ไม่ตัดสต็อก delta = 0)
@@ -2417,11 +2266,10 @@ function doRejectRequisition(reqId, reason) {
   state.transactions.push(rejTx);
   state.rejectedHistory = state.rejectedHistory || [];
   state.rejectedHistory.push(rejTx.originalReq);
-  saveLocal();
   
   // 2. ลบออกจากตารางคำขอเบิกไปเลย (ลบสดจาก active requisitions)
   requisitions = requisitions.filter(r => r.id !== reqId);
-  saveRequisitionsCache();
+  try{await saveLocal()}catch(e){toast(e.message,true);return}
   
   closeModal();
   render();
@@ -2485,7 +2333,7 @@ function showRawRequisitionJson(reqId) {
     <div class="action-row" style="justify-content:space-between">
       ${req.status === 'จ่ายแล้ว' ? `
         <span class="pill success" style="font-size:12px;padding:4px 10px;border-color:#2a785d;color:#7affd6;background:#153d33">
-          ${ico('check')} รายการนี้จ่ายแล้ว (ตัดสต็อกแล้ว)
+          ${ico('check')} รายการนี้จ่ายแล้ว
         </span>
       ` : `
         <div style="display:flex;gap:8px">
@@ -2603,6 +2451,7 @@ async function handleImage(file){
 }
 
 async function saveProduct(form){
+  if(!cloudRow||cloudBlocked||cloudSaving||cloudPolling||reqLoading||reqSending){toast('โปรดซิงค์ฐานข้อมูลก่อนทำรายการ',true);return}
   const values=new FormData(form),sizes=[...form.querySelectorAll('.sizeOption:checked')].map(x=>x.value),obj={id:editingItemId||'',sku:String(values.get('sku')||'').trim().toUpperCase(),name:String(values.get('name')||'').trim(),category:values.get('category'),unit:values.get('unit'),sizes,minimum:Number(values.get('minimum')),description:String(values.get('description')||''),imageData:photoData};
   if(!obj.sku||!obj.name||!sizes.length){toast('กรุณากรอกข้อมูลสินค้าและเลือกไซซ์',true);return}
   if(!/^[A-Z0-9._-]+$/.test(obj.sku)){toast('รหัสสินค้าใช้ A-Z, 0-9, จุด, - หรือ _ เท่านั้น',true);return}
@@ -2625,7 +2474,7 @@ async function saveProduct(form){
     }
     delete obj.imageData;
     if(old)Object.assign(old,obj);else state.items.push(obj);
-    saveLocal();
+    await saveLocal();
     closeModal();
     render();
     toast('บันทึกข้อมูลสินค้าเรียบร้อย');
@@ -2685,6 +2534,7 @@ function updateQtyOnly(){
 }
 
 async function transact(form){
+  if(!cloudRow||cloudBlocked||cloudSaving||cloudPolling||reqLoading||reqSending){toast('โปรดซิงค์ฐานข้อมูลก่อนทำรายการ',true);return}
   const data=new FormData(form),obj={
     type:txType,
     itemId:String(data.get('itemId')),
@@ -2709,6 +2559,7 @@ async function transact(form){
     }
   }
   if((obj.type==='OUT'||obj.type==='RETURN')&&!byId(state.factories,obj.factoryId)){toast('กรุณาเลือกโรงงาน',true);return}
+  if(obj.type==='OUT'&&obj.referenceNo&&requisitions.some(r=>r.id===obj.referenceNo)){toast('กรุณาอนุมัติและตัดจ่ายจากหน้าคำขอเบิกโดยตรง',true);return}
   if(obj.type==='OUT'&&obj.qty>before){toast('สต็อกคงเหลือไม่เพียงพอสำหรับการเบิก',true);return}
   if(obj.type==='RETURN'&&obj.qty>factoryOutstanding(obj.itemId,obj.size,obj.factoryId)){toast('จำนวนคืนเกินยอดเบิกสุทธิของโรงงานนี้',true);return}
   if(obj.type==='COUNT'&&!obj.note){toast('การตรวจนับต้องระบุเหตุผลในการปรับยอด',true);return}
@@ -2729,7 +2580,7 @@ async function transact(form){
     };
     state.transactions.push(newTx);
     rebuildBalances();
-    saveLocal();
+    await saveLocal();
 
     lastTransactionId=newTx.id;
     form.reset();
@@ -2817,7 +2668,7 @@ function confirmResetDemo(){
       <div>
         <div class="eyebrow" style="color:var(--red)">CONFIRM RESET</div>
         <h2>รีเซ็ตข้อมูลตัวอย่าง?</h2>
-        <p class="hint">ข้อมูลที่บันทึกไว้ในเบราว์เซอร์นี้จะกลับสู่ค่าตั้งต้น 23 โรงงาน</p>
+        <p class="hint">ข้อมูลคลังกลางของทุกเครื่องจะกลับสู่ค่าตั้งต้น 23 โรงงาน</p>
       </div>
       <button class="icon-button" data-action="closeModal">${ico('x')}</button>
     </div>
@@ -2830,6 +2681,7 @@ function confirmResetDemo(){
 
 // จัดการเหตุการณ์การคลิกทั้งหมด
 document.addEventListener('click',async e=>{
+  if(!cloudRow||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
   const pageEl=e.target.closest('[data-page]');
   if(pageEl){go(pageEl.dataset.page);return}
   const region=e.target.closest('[data-region]');
@@ -2840,7 +2692,10 @@ document.addEventListener('click',async e=>{
   if(!a)return;
   const action=a.dataset.action;
   
-  switch(action){
+  if(cloudBlocked&&!['cloudRefresh','cloudLogout','backupJson','menu','closeModal'].includes(action)){toast('กรุณาซิงค์ข้อมูลกลางก่อนทำรายการ',true);return}
+  try{switch(action){
+    case 'cloudRefresh': await refreshCloud(); break;
+    case 'cloudLogout': await window.ForgeCloud.logout();loginGate();break;
     case 'menu':{
       const nav=document.querySelector('#sidebar');
       nav.classList.toggle('mobile-open');
@@ -2926,23 +2781,23 @@ document.addEventListener('click',async e=>{
     }
     case 'syncRequests': {
       toast('กำลังซิงค์คำขอเบิกจาก Google Sheets...');
-      await loadRequisitions(true);
-      render();
-      toast(`ซิงค์ข้อมูลสำเร็จ (พบ ${requisitions.length} รายการ)`);
+      if(await loadRequisitions(true)){render();toast(`ซิงค์คำขอเบิกสำเร็จ (พบ ${requisitions.length} รายการ)`);}
       break;
     }
     case 'fulfillReqInstant': {
       const reqId = a.dataset.id;
       const req = requisitions.find(r => r.id === reqId);
-      if (!req) return;
+      if (!req || closedRequest(req)) {toast('คำขอนี้ถูกดำเนินการแล้ว',true);return;}
       
       const matched = matchActiveRequestItem(req.product);
       if(!matched){toast('ไม่พบสินค้าในคลังที่ยังใช้งานอยู่ ไม่สามารถตัดจ่ายได้',true);return}
       const requestedSize=String(req.size||'').trim();
       const size=matched.sizes.includes(requestedSize)?requestedSize:matched.sizes.includes('FREE')&&['ไม่มีไซส์','ไม่มีไซซ์','FREE'].includes(requestedSize)?'FREE':null;
       if(!size){toast('ไม่พบไซซ์ที่ขอเบิกในสินค้า ไม่สามารถตัดจ่ายได้',true);return}
-      const qty = Number(req.qty) || 1;
+      const qty = Number(req.qty);
       const currentBefore = stock(matched.id, size);
+      if(!Number.isSafeInteger(qty)||qty<=0||qty>currentBefore){toast('จำนวนไม่ถูกต้องหรือสต็อกไม่เพียงพอ',true);return;}
+      if(!confirm('ยืนยันอนุมัติและตัดจ่ายคำขอนี้ '+qty+' หน่วย?'))return;
       const delta = -qty;
       const currentAfter = currentBefore + delta;
       
@@ -2970,13 +2825,12 @@ document.addEventListener('click',async e=>{
       
       state.transactions.push(newTx);
       rebuildBalances();
-      saveLocal();
       
       // อัปเดตสถานะคำขอเป็น "จ่ายแล้ว" (ตัดสต็อกแล้ว)
       req.status = 'จ่ายแล้ว';
       req.approver = 'แอดมินคลังกลาง';
       req.processedDate = new Date().toLocaleString('th-TH');
-      saveRequisitionsCache();
+      await saveLocal();
       
       render();
       toast(`จ่ายแล้วและตัดสต็อกเรียบร้อย: ${req.product} (${size}) จำนวน ${qty} หน่วย`);
@@ -3082,11 +2936,11 @@ document.addEventListener('click',async e=>{
       break;
     }
     case 'confirmSetZero': {
-      state.balances = {};
-      state.transactions = [];
-      state.isZeroedOut = true;
-      state.mode = 'prod';
-      saveLocal();
+      if(!confirm('ยืนยันปรับยอดคลังกลางทุกเครื่องเป็น 0 โดยเก็บประวัติเดิมไว้?'))return;
+      backupJson();
+      for(const p of state.items.filter(x=>x.active))for(const size of p.sizes){const before=stock(p.id,size);if(before!==0)state.transactions.push({id:'TX-ZERO-'+crypto.randomUUID(),timestamp:new Date().toISOString(),type:'COUNT',itemId:p.id,size,qty:0,before,after:0,delta:-before,factoryId:'',note:'Set Zero โดยผู้ดูแลคลังกลาง',operator:'แอดมินคลังกลาง'})}
+      rebuildBalances();state.isZeroedOut=true;
+      await saveLocal();
       closeModal();
       render();
       toast('Set Zero ยอดอุปกรณ์เป็น 0 เรียบร้อยแล้ว ระบบพร้อมให้แอดมินกรอกสต็อกจริง');
@@ -3149,21 +3003,12 @@ document.addEventListener('click',async e=>{
         if(ok){
           toast(`เชื่อมต่อ API สำเร็จ (${window.StockFlowAPI.latency}ms)`);
         } else {
-          toast('ไม่สามารถเชื่อมต่อ API ได้ (ใช้ Local Cache)', true);
+          toast('ไม่สามารถเชื่อมต่อ API ได้ (Google Sheets ออฟไลน์)', true);
         }
       }
       break;
     }
-    case 'saveApiUrl': {
-      const input = document.querySelector('#settingApiUrl');
-      if(input && input.value.trim()){
-        if(window.StockFlowAPI){
-          window.StockFlowAPI.setEndpoint(input.value.trim());
-          toast('บันทึก API URL เรียบร้อย');
-        }
-      }
-      break;
-    }
+    case 'saveApiUrl': toast('แก้ URL ใน config.js และ Deploy เพื่อให้ใช้แหล่งเดียวกัน',true); break;
     case 'showAlerts': alertDialog(); break;
     case 'toLow': closeModal(); inventoryStatus='LOW'; go('inventory'); break;
     case 'inventoryDeleteStart': resetInventoryDelete(); inventoryDeleteMode=true; render(); break;
@@ -3188,23 +3033,11 @@ document.addEventListener('click',async e=>{
     case 'exportHistory': exportHistory(); break;
     case 'exportFactories': exportFactories(); break;
     case 'backupJson': backupJson(); break;
-    case 'resetDemoConfirm': confirmResetDemo(); break;
-    case 'doResetDemo': {
-      resetInventoryDelete();
-      localStorage.removeItem(DEMO_KEY);
-      localStorage.removeItem('forge_cached_requests');
-      state=seedDemo();
-      requisitions=[];
-      imageCache={};
-      saveLocal();
-      closeModal();
-      go('dashboard');
-      toast('รีเซ็ตข้อมูลตัวอย่างแล้ว');
-      break;
-    }
-    case 'reload': boot(); break;
+    case 'resetDemoConfirm': toast('ปิดการล้างข้อมูลทั้งระบบบนคลังกลาง',true); break;
+    case 'doResetDemo': toast('ปิดการล้างข้อมูลทั้งระบบบนคลังกลาง',true); break;
+    case 'reload': await refreshCloud(); break;
     case 'resetForm': setTimeout(updateTransactionHints,0); break;
-  }
+  }}catch(err){toast(err.message||'ไม่สามารถทำรายการ',true)}
 });
 
 document.addEventListener('change',e=>{
@@ -3291,6 +3124,7 @@ document.addEventListener('submit',e=>{
 });
 
 document.addEventListener('keydown',e=>{
+  if(!cloudRow)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
     e.preventDefault();
     go('inventory');
