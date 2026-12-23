@@ -5,22 +5,1281 @@
 <base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#030a16">
-<title>FORGE STOCK FUTURE X — Central Inventory 23 Factories</title>
+<title>FORGE STOCK FUTURE X · WMS 4.1 — Central Inventory</title>
 <meta name="description" content="ระบบจัดการคลังสินค้ากลางและเครือข่าย 23 โรงงาน เชื่อมต่อ Google Apps Script Web App API (StockFlow)" />
 <meta property="og:title" content="FORGE STOCK FUTURE X — Central Inventory 23 Factories" />
 <meta property="og:description" content="ระบบจัดการคลังสินค้ากลางและเครือข่าย 23 โรงงาน เชื่อมต่อ Google Apps Script Web App API (StockFlow)" />
 <meta property="og:type" content="website" />
 <meta name="twitter:card" content="summary_large_image" />
 
-<!-- ลิ้งก์เชื่อมต่อ 2 ไฟล์ API เพื่อเชื่อมโยงฐานข้อมูลภายนอก (config.js และ api.js) -->
-<script src="/config.js"></script>
-<script src="/api.js"></script>
+<!-- Vite bundles cloud.js and its config/API imports for Vercel. -->
+<script type="module" src="/cloud-entry.js"></script>
 <script>
-// สคริปต์สำรองกรณีเปิดไฟล์ HTML โดยตรงแบบ Relative path
-if (!window.STOCKFLOW_CONFIG) {
-  document.write('<script src="config.js"><\/script>');
-  document.write('<script src="api.js"><\/script>');
+/*
+QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase.
+Adapted for Node by qrcode-terminal; see source headers.
+MIT License: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+*/
+/* QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT. See vendor/QR-LICENSE.txt. */
+(function(root){const modules={};
+modules['./QR8bitByte']=function(require,module,exports){
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
 }
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+};
+modules['./QRBitBuffer']=function(require,module,exports){
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+};
+modules['./QRErrorCorrectLevel']=function(require,module,exports){
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+};
+modules['./QRMaskPattern']=function(require,module,exports){
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+};
+modules['./QRMath']=function(require,module,exports){
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+};
+modules['./QRMode']=function(require,module,exports){
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+};
+modules['./QRPolynomial']=function(require,module,exports){
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+};
+modules['./QRRSBlock']=function(require,module,exports){
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+};
+modules['./QRUtil']=function(require,module,exports){
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+};
+modules['./index']=function(require,module,exports){
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+};
+const cache={};function require(id){if(cache[id])return cache[id].exports;const m={exports:{}};cache[id]=m;modules[id](require,m,m.exports);return m.exports;}root.ForgeQR=require('./index');root.ForgeQRError=require('./QRErrorCorrectLevel');})(window);
 </script>
 
 <style>
@@ -176,6 +1435,13 @@ svg{width:1em;height:1em;vertical-align:-.13em;flex-shrink:0}
 .delete-review-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #483040}
 .delete-review-row:last-child{border:0}
 @media(max-width:600px){.inventory-delete-bar .action-row{width:100%;justify-content:flex-start}.product-select-check{width:32px;height:32px}}
+/* WMS 4.1 central-cloud extension */
+.wms-cost-summary{border:1px solid var(--line,#25435e);border-radius:16px;background:#0b1b2d;padding:18px;margin:16px 0}
+.wms-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.wms-kpi{background:#10263c;border:1px solid #244965;border-radius:12px;padding:14px;display:grid;gap:7px}.wms-kpi span,.wms-kpi small{font-size:12px;color:#a2b3c6}.wms-kpi strong{font-size:24px;color:#e4fcff}.wms-kpi .wms-green{color:var(--green)}.wms-kpi .wms-amber{color:var(--orange)}
+.wms-section{margin:16px 0}.wms-bar-row{display:grid;grid-template-columns:95px minmax(80px,1fr) auto;align-items:center;gap:10px;margin:12px 0}.wms-bar-row small{grid-column:2/-1;color:#99abbd}.wms-bar-track{height:10px;background:#081522;border-radius:10px;overflow:hidden}.wms-bar-track div{height:100%;border-radius:10px}
+.wms-qr-label{display:grid;justify-items:center;gap:8px;padding:20px;background:white;color:#101820;border-radius:12px;margin:16px auto;max-width:260px}.wms-qr-label svg{width:180px;height:180px}.wms-message{white-space:pre-wrap;color:#ffbd99;margin-top:8px}.wms-import-preview{border:1px solid #245c75;border-radius:12px;padding:12px;margin-top:12px}
+@media(max-width:640px){.wms-kpi-grid{grid-template-columns:1fr}.wms-kpi strong{font-size:21px}.wms-bar-row{grid-template-columns:75px 1fr auto}.wms-cost-summary{padding:12px}}
 </style>
 </head>
 <body>
@@ -206,6 +1472,10 @@ const NAV=[
   ['reports','AI วิเคราะห์และรายงาน','chart'],
   ['history','ประวัติรายการ','clock'],
   ['documents','เอกสาร / สั่งพิมพ์','clipboard'],
+  ['costs','ต้นทุนและมูลค่า','chart'],
+  ['audit','ประวัติการใช้งาน','shield'],
+  ['archive','สินค้าที่ลบออก','return'],
+  ['users','จัดการผู้ใช้','shield'],
   ['settings','ตั้งค่า & API Inspector','settings']
 ];
 
@@ -330,31 +1600,156 @@ function seedDemo(){
  return demo;
 }
 
-function getLocal(){
-  try{
-    const saved=JSON.parse(localStorage.getItem(DEMO_KEY));
-    if(saved&&saved.items&&saved.factories?.length===23){
-      // หากยังไม่ได้รับการ Set Zero ให้ล้างยอดตัวอย่างออกทั้งหมดเพื่อเริ่มใช้งานจริง
-      if(!saved.isZeroedOut){
-        saved.balances={};
-        saved.transactions=[];
-        saved.isZeroedOut=true;
-        saved.mode='prod';
-        localStorage.setItem(DEMO_KEY,JSON.stringify(saved));
-      }
-      return saved;
-    }
-  }catch(e){}
-  return seedDemo();
+// Legacy local data is read only for intentional migration; never deleted or overwritten.
+let cloudRow=null, cloudSaving=false, cloudBlocked=false, cloudPolling=false, reqSending=false;
+function validInventory(value){
+  return value && Array.isArray(value.items) && Array.isArray(value.factories)
+    && Array.isArray(value.transactions) && value.balances && typeof value.balances==='object'
+    && value.items.every(i=>i && typeof i.id==='string' && Array.isArray(i.sizes));
 }
-
-function saveLocal(){
+function migrationPayload(source, requests=[]){
+  if(!validInventory(source))throw new Error('ไฟล์ข้อมูลเดิมไม่ถูกต้อง');
+  const {exportedAt,apiConfig,cachedRequisitions,...inventory}=source;
+  const incoming=Array.isArray(cachedRequisitions)?cachedRequisitions:requests;
+  const ids=new Set();
+  const migrated=incoming.map(r=>{const original=r.id;let id=original||'REQ-'+crypto.randomUUID();if(ids.has(id))id='REQ-'+crypto.randomUUID();ids.add(id);return {...r,id}});
+  return {inventory:{...inventory,mode:'cloud'},requests:migrated,headers:requisitionsHeaders,lastReqSync:null};
+}
+function legacyPayload(){
   try{
-    localStorage.setItem(DEMO_KEY,JSON.stringify(state));
-  }catch(e){
-    toast('พื้นที่จัดเก็บของเบราว์เซอร์เต็ม โปรดสำรองข้อมูล',true);
+    const data=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');
+    const cache=JSON.parse(localStorage.getItem('forge_cached_requests')||'{}');
+    return data&&validInventory(data)?migrationPayload(data,Array.isArray(cache.items)?cache.items:[]):null;
+  }catch(e){return null}
+}
+function snapshot(){
+  return structuredClone({inventory:{...state,mode:'cloud'},requests:requisitions,headers:requisitionsHeaders,lastReqSync});
+}
+function applyCloudRow(row){
+  if(!row || !validInventory(row.payload?.inventory) || !Array.isArray(row.payload.requests))throw new Error('ข้อมูลในฐานข้อมูลไม่สมบูรณ์');
+  cloudRow=structuredClone(row);
+  state=structuredClone(row.payload.inventory);
+  state.mode='cloud';
+  imageCache=state.demoImages||{};
+  requisitions=structuredClone(row.payload.requests);
+  requisitionsHeaders=row.payload.headers||requisitionsHeaders;
+  lastReqSync=row.payload.lastReqSync||null;
+  cloudBlocked=false;
+}
+async function saveLocal(action='SAVE',detail={}){
+  if(!isAdmin())throw new Error('เฉพาะผู้ดูแลระบบ');
+  if(!cloudRow||cloudBlocked||cloudSaving){
+    if(cloudRow)applyCloudRow(cloudRow);
+    cloudBlocked=true;
+    throw new Error('ยังไม่พร้อมบันทึก กรุณากดซิงค์ฐานข้อมูลก่อนทำรายการใหม่');
   }
+  cloudSaving=true;
+  try{
+    if(action!=='REQUEST_SYNC'){
+      state.auditLog=Array.isArray(state.auditLog)?state.auditLog:[];
+      state.auditLog.unshift({id:crypto.randomUUID(),created_at:new Date().toISOString(),actor_email:wmsActor(),action,detail:structuredClone(detail)});
+      state.auditLog=state.auditLog.slice(0,1000);
+    }
+    const row=await window.ForgeCloud.save(snapshot(),cloudRow.revision);
+    applyCloudRow(row);
+  }catch(e){
+    const known=e.latest||cloudRow;
+    if(known)applyCloudRow(known);
+    cloudBlocked=!e.latest;
+    closeModal();
+    render();
+    throw new Error((e.message||'บันทึกไม่สำเร็จ') + (cloudBlocked?' — กรุณาซิงค์เพื่อตรวจสอบผลก่อนทำรายการซ้ำ':' — โหลดข้อมูลล่าสุดแล้ว'));
+  }finally{cloudSaving=false;updateStatusInUI()}
 }
+function cloudGate(title,body){
+  document.querySelector('#app').innerHTML=`<main style="min-height:100vh;display:grid;place-items:center;padding:24px"><section class="panel panel-pad" style="width:min(100%,520px);padding:28px"><div class="eyebrow">FORGE STOCK FUTURE X · CLOUD</div><h2 style="margin:12px 0 18px">${title}</h2>${body}<p id="cloudGateError" style="color:#ff8a9d;white-space:pre-wrap"></p></section></main>`;
+}
+function gateError(e){const el=document.querySelector('#cloudGateError');if(el)el.textContent=e.message||String(e)}
+function loginGate(){
+  cloudRow=null;
+  stopViewer();
+  stopReqAutoSync();
+  wmsStopScan();
+  requestEpoch++;reqSyncHealth={state:"idle",message:""};reqLoading=false;
+  page='dashboard';
+  state={items:[],factories:[],transactions:[],balances:{},mode:'cloud'};
+  requisitions=[];imageCache={};
+  if(!window.ForgeCloud?.configured){
+    cloudGate('ยังไม่ได้เชื่อมต่อ Supabase','<p>กรุณาตั้งค่า VITE_SUPABASE_URL และ VITE_SUPABASE_PUBLISHABLE_KEY ใน Vercel แล้ว Deploy ใหม่ ข้อมูลเดิมในเครื่องยังคงอยู่</p>');
+    return;
+  }
+  cloudGate('เข้าสู่ระบบคลังกลาง',`<form id="cloudLogin" style="display:grid;gap:12px"><label>อีเมล<input class="filter-select" style="width:100%;margin-top:6px" name="email" type="email" autocomplete="username" required></label><label>รหัสผ่าน<input class="filter-select" style="width:100%;margin-top:6px" name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">เข้าสู่ระบบ</button></form><p class="hint" style="margin-top:15px">เข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลกำหนด · Admin จัดการคลังกลาง · Viewer ดูยอดสินค้าเท่านั้น</p>`);
+  document.querySelector('#cloudLogin').addEventListener('submit',async e=>{
+    e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;
+    const data=new FormData(form);
+    try{await window.ForgeCloud.login(data.get('email'),data.get('password'));form.reset();await openCloud();}
+    catch(err){window.ForgeCloud.clearSession();gateError(err)}finally{button.disabled=false}
+  });
+}
+// All users share one pre-provisioned warehouse. No account can initialize another warehouse.
+let viewerTimer=null, viewerNonce=0, viewerLoading=false, viewerStock=[];
+function stopViewer(){clearInterval(viewerTimer);viewerTimer=null;viewerNonce++;viewerLoading=false;viewerStock=[];}
+function exitAccount(){const pending=window.ForgeCloud.logout();loginGate();return pending;}
+async function openCloud(){
+  const access=await window.ForgeCloud.membership();
+  if(access.role==='viewer'){showViewer(access);return;}
+  const row=await window.ForgeCloud.read();
+  if(!row)throw new Error('ไม่พบคลังกลาง กรุณาติดต่อผู้ดูแลระบบ');
+  applyCloudRow(row);showCloudApp();
+}
+function showViewer(access){
+  stopViewer();
+  cloudRow=null;
+  document.querySelector('#app').innerHTML='<main style="max-width:1150px;margin:auto;padding:24px 16px"><section class="panel panel-pad"><div class="eyebrow">FORGE STOCK FUTURE X · VIEWER</div><div class="action-row" style="justify-content:space-between;align-items:center"><h1>สินค้าคงคลัง</h1><button id="viewerLogout" class="btn">ออกจากระบบ</button></div><p class="hint">'+esc(access.email)+' · สิทธิ์ดูยอดคงเหลือเท่านั้น</p><div class="action-row" style="margin:16px 0"><input id="viewerSearch" class="filter-select" type="search" placeholder="ค้นหาชื่อสินค้า / SKU / ไซซ์" style="flex:1;min-width:180px"><button id="viewerRefresh" class="btn primary">อัปเดตยอดล่าสุด</button></div><p id="viewerStatus" class="hint">กำลังโหลดข้อมูล…</p><div style="overflow-x:auto"><table style="width:100%;min-width:620px"><thead><tr><th>SKU</th><th>สินค้า</th><th>หมวดหมู่</th><th>ไซซ์</th><th style="text-align:right">คงเหลือ</th><th>หน่วย</th></tr></thead><tbody id="viewerStockRows"></tbody></table></div></section></main>';
+  document.querySelector('#viewerLogout').addEventListener('click',exitAccount);
+  document.querySelector('#viewerRefresh').addEventListener('click',refreshViewer);
+  document.querySelector('#viewerSearch').addEventListener('input',drawViewerRows);
+  refreshViewer();viewerTimer=setInterval(refreshViewer,15000);
+}
+function drawViewerRows(){
+  const target=document.querySelector('#viewerStockRows');if(!target)return;
+  const q=(document.querySelector('#viewerSearch')?.value||'').trim().toLowerCase();
+  const rows=viewerStock.filter(r=>[r.sku,r.name,r.category,r.size].some(x=>String(x).toLowerCase().includes(q)));
+  target.innerHTML=rows.length?rows.map(r=>'<tr><td>'+esc(r.sku)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.category)+'</td><td>'+esc(r.size)+'</td><td style="text-align:right;font-weight:700;color:var(--aqua)">'+fmt(r.quantity)+'</td><td>'+esc(r.unit)+'</td></tr>').join(''):'<tr><td colspan="6">ไม่พบรายการสินค้า</td></tr>';
+}
+async function refreshViewer(){
+  if(viewerLoading||!document.querySelector('#viewerStatus'))return;
+  const nonce=viewerNonce;viewerLoading=true;
+  try{
+    const result=await window.ForgeCloud.manage('stock');
+    if(nonce!==viewerNonce)return;
+    if(!Array.isArray(result?.stock))throw new Error('ข้อมูลไม่ถูกต้อง');
+    viewerStock=result.stock;drawViewerRows();
+    document.querySelector('#viewerStatus').textContent='ข้อมูลกลาง · อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH');
+  }catch(e){
+    if(nonce!==viewerNonce)return;
+    viewerStock=[];drawViewerRows();
+    if(e.status===401||e.status===403){exitAccount();gateError(e);return;}
+    document.querySelector('#viewerStatus').textContent='โหลดข้อมูลไม่สำเร็จ: '+e.message;
+  }finally{if(nonce===viewerNonce)viewerLoading=false}
+}
+function showCloudApp(){
+  resetInventoryDelete();drawShell();drawSidebar();render();
+  window.StockFlowAPI?.checkConnection().catch(()=>{});
+  updateStatusInUI();
+  if(legacyPayload())toast('พบข้อมูลจากเว็บเดิมในเครื่องนี้ สำรองได้ที่ ตั้งค่าระบบ ก่อนตรวจสอบยอดคลังกลาง');
+  startReqAutoSync();
+  setTimeout(()=>{if(cloudRow&&!cloudBlocked)loadRequisitions(false)},100);
+}
+async function refreshCloud(silent=false){
+  if(!cloudRow||cloudSaving||cloudPolling||busy||reqLoading||reqSending)return;
+  if(silent&&(page==='users'||page==='transactions'||inventoryDeleteMode||document.querySelector('#overlay')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)))return;
+  cloudPolling=true;
+  try{
+    const row=await window.ForgeCloud.read();
+    if(!row)throw new Error('ไม่พบข้อมูลคลังกลาง');
+    if(row.revision!==cloudRow.revision||cloudBlocked){applyCloudRow(row);if(!silent)closeModal();render();}
+    cloudBlocked=false;
+    if(!silent)toast('ซิงค์ข้อมูลคลังกลางเรียบร้อย');
+  }catch(e){cloudBlocked=true;if(!silent)toast('ซิงค์ไม่สำเร็จ: '+e.message,true)}
+  finally{cloudPolling=false;updateStatusInUI()}
+}
+setInterval(()=>refreshCloud(true),15000);
 
 const PRODUCT_MASTER = [
   { code: "UNI-SHORT", name: "เสื้อช็อปแขนสั้น", sizes: ["SS", "S", "M", "L", "XL", "2XL", "3XL"] },
@@ -364,227 +1759,117 @@ const PRODUCT_MASTER = [
   { code: "UNI-HAT", name: "หมวก", sizes: ["ไม่มีไซส์"] }
 ];
 
-function seedInitialRequisitions() {
-  return [
-    {
-      id: 'REQ-BP01-101',
-      timestamp: '2026-10-14 09:15',
-      region: 'บางพลี',
-      factory: 'โรงงานบางพลี',
-      department: 'ฝ่ายผลิต กะ 1',
-      requester: 'สมชาย สุขุม',
-      product: 'เสื้อช็อปแขนสั้น',
-      size: 'L',
-      qty: 2,
-      note: 'ขอเบิกด่วนสต็อกขาดกะเช้า',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานบางพลี',
-        department: 'ฝ่ายผลิต กะ 1',
-        requester: 'สมชาย สุขุม',
-        products: [{ name: 'เสื้อช็อปแขนสั้น', size: 'L', quantity: 2 }],
-        note: 'ขอเบิกด่วนสต็อกขาดกะเช้า'
-      }
-    },
-    {
-      id: 'REQ-CB01-102',
-      timestamp: '2026-10-14 08:40',
-      region: 'อมตะ',
-      factory: 'โรงงานชลบุรี',
-      department: 'แผนกซ่อมบำรุง',
-      requester: 'วิภาดา ใจดี',
-      product: 'เสื้อช็อปแขนยาว',
-      size: 'XL',
-      qty: 3,
-      note: 'ขอเบิกสำหรับทีมช่างซ่อมหน้างาน',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานชลบุรี',
-        department: 'แผนกซ่อมบำรุง',
-        requester: 'วิภาดา ใจดี',
-        products: [{ name: 'เสื้อช็อปแขนยาว', size: 'XL', quantity: 3 }],
-        note: 'ขอเบิกสำหรับทีมช่างซ่อมหน้างาน'
-      }
-    },
-    {
-      id: 'REQ-RS01-103',
-      timestamp: '2026-10-13 16:20',
-      region: 'รังสิต',
-      factory: 'โรงงานรังสิต',
-      department: 'ฝ่ายประกันคุณภาพ (QA)',
-      requester: 'อานนท์ วงศ์ษา',
-      product: 'กางเกง',
-      size: 'M',
-      qty: 2,
-      note: 'ชุดทดแทนตัวเก่าที่ชำรุด',
-      status: 'จ่ายแล้ว',
-      approver: 'คลังกลาง (ADMIN)',
-      processedDate: '2026-10-13 17:00',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานรังสิต',
-        department: 'ฝ่ายประกันคุณภาพ (QA)',
-        requester: 'อานนท์ วงศ์ษา',
-        products: [{ name: 'กางเกง', size: 'M', quantity: 2 }],
-        note: 'ชุดทดแทนตัวเก่าที่ชำรุด'
-      }
-    },
-    {
-      id: 'REQ-BP01-104',
-      timestamp: '2026-10-13 14:10',
-      region: 'บางพลี',
-      factory: 'โรงงานบางพลี',
-      department: 'แผนกพัสดุและคลังย่อย',
-      requester: 'ปิยะ รัตนชัย',
-      product: 'ปลอกแขน',
-      size: 'ไม่มีไซส์',
-      qty: 15,
-      note: 'ขอเบิกงานเชื่อมและประกอบงานโลหะ',
-      status: 'จ่ายแล้ว',
-      approver: 'คลังกลาง (ADMIN)',
-      processedDate: '2026-10-13 15:30',
-      payload: {
-        action: 'saveRequest',
-        factory: 'โรงงานบางพลี',
-        department: 'แผนกพัสดุและคลังย่อย',
-        requester: 'ปิยะ รัตนชัย',
-        products: [{ name: 'ปลอกแขน', size: 'ไม่มีไซส์', quantity: 15 }],
-        note: 'ขอเบิกงานเชื่อมและประกอบงานโลหะ'
-      }
-    },
-    {
-      id: 'REQ-AM01-105',
-      timestamp: '2026-10-13 11:05',
-      region: 'อมตะ',
-      factory: 'อมตะ มิตซูแอร์',
-      department: 'สายการผลิตเครื่องปรับอากาศ',
-      requester: 'สุรชัย มั่นคง',
-      product: 'หมวก',
-      size: 'ไม่มีไซส์',
-      qty: 10,
-      note: 'แจกพนักงานใหม่ประจำสายการผลิต',
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: 'อมตะ มิตซูแอร์',
-        department: 'สายการผลิตเครื่องปรับอากาศ',
-        requester: 'สุรชัย มั่นคง',
-        products: [{ name: 'หมวก', size: 'ไม่มีไซส์', quantity: 10 }],
-        note: 'แจกพนักงานใหม่ประจำสายการผลิต'
-      }
-    }
-  ];
+// WMS 4.1 request synchronization: all three original Sheets must return a valid snapshot.
+const REQ_GROUPS=['โรงงานบางพลี','โรงงานชลบุรี','โรงงานรังสิต'];
+let reqSyncHealth={state:'idle',message:''},reqAutoTimer=null,requestEpoch=0;
+const reqFinal=r=>['จ่ายแล้ว','ปฏิเสธ','ไม่อนุมัติ'].includes(r?.status);
+const reqNative=r=>r?.source==='wms'||String(r?.id||'').startsWith('REQ-WMS-');
+function reqSignature(r){
+  return JSON.stringify([r.factory,r.timestamp,r.region,r.department,r.requester,r.product,r.size,Number(r.qty),r.note].map(v=>String(v??'').trim()));
 }
-
-function saveRequisitionsCache() {
-  try {
-    localStorage.setItem('forge_cached_requests', JSON.stringify({
-      updatedAt: new Date().toISOString(),
-      headers: requisitionsHeaders,
-      items: requisitions
-    }));
-  } catch (e) {}
+function closedRequest(r){return !r||r.sourceMissing||r.status==='ไม่พบในชีต'||reqFinal(r);}
+function activeRequests(){return requisitions.filter(r=>!r.sourceMissing&&r.status!=='ไม่พบในชีต'&&!['ปฏิเสธ','ไม่อนุมัติ'].includes(r.status));}
+function reqSyncLabel(){
+  if(reqLoading)return 'กำลังตรวจสอบข้อมูลครบ 3 ชีต…';
+  if(reqSyncHealth.state==='error')return 'ซิงค์ไม่สำเร็จ · ดูข้อมูลเดิมได้เท่านั้น · '+reqSyncHealth.message;
+  return reqSyncHealth.state==='ok'?'ซิงค์ครบ 3 ชีต · '+when(lastReqSync)+' · '+reqSyncHealth.count+' รายการต้นทาง':'ยังไม่ได้ยืนยันข้อมูลล่าสุดจาก Google Sheets';
 }
-
-async function loadRequisitions(force = false) {
-  if (reqLoading && !force) return;
-  reqLoading = true;
-  
-  try {
-    const cached = JSON.parse(localStorage.getItem('forge_cached_requests') || '{}');
-    if (cached && Array.isArray(cached.items) && cached.items.length) {
-      requisitions = cached.items;
-      if (cached.headers) requisitionsHeaders = cached.headers;
-      lastReqSync = cached.updatedAt;
+function reconcileRequests(previous,rows,rejectedHistory,transactions,stamp,makeId=()=> 'SHEET-'+crypto.randomUUID()){
+  const pool=new Map(),used=new Set(),rejected=new Map(),result=[];
+  for(const r of previous){if(reqNative(r))continue;const k=reqSignature(r),bucket=pool.get(k)||[];bucket.push(r);pool.set(k,bucket);}
+  // Previously rejected rows may not remain in the old requests array.
+  for(const r of rejectedHistory||[]){if(previous.some(p=>p.id===r.id))continue;const k=reqSignature(r),b=rejected.get(k)||[];b.push(r);rejected.set(k,b);}
+  const done=new Map((transactions||[]).filter(t=>['OUT','REJECT'].includes(t.type)&&t.referenceNo).map(t=>[t.referenceNo,t]));
+  const ids=new Set(previous.map(r=>r.id));
+  const uniqueId=()=>{let id;do{id=makeId()}while(ids.has(id));ids.add(id);return id};
+  for(const row of rows){
+    const k=reqSignature(row),old=pool.get(k)?.find(r=>!used.has(r));
+    if(old)used.add(old);
+    const rejectedRow=old?null:rejected.get(k)?.shift();
+    const finalTx=old?done.get(old.id):null;
+    const current={...row,id:old?.id||(rejectedRow?.id&&!ids.has(rejectedRow.id)?rejectedRow.id:uniqueId()),source:'gas',sourceMissing:false};
+    if(old?.factoryId)current.factoryId=old.factoryId;
+    if(old&&reqFinal(old)||finalTx||rejectedRow){
+      current.status=finalTx?(finalTx.type==='OUT'?'จ่ายแล้ว':'ปฏิเสธ'):reqFinal(old)?old.status:'ปฏิเสธ';
+      current.approver=old?.approver||finalTx?.operator||rejectedRow?.approver||row.approver;
+      current.processedDate=old?.processedDate||finalTx?.timestamp||rejectedRow?.rejectedAt||row.processedDate;
+    }else if(old&&!old.sourceMissing&&old.status==='อนุมัติแล้ว'&&row.status==='รออนุมัติ'){
+      current.status='อนุมัติแล้ว';current.approvedAt=old.approvedAt;current.approver=old.approver||row.approver;
     }
-  } catch (e) {}
-
-  if (!requisitions.length) {
-    requisitions = seedInitialRequisitions();
-    saveRequisitionsCache();
+    result.push(current);
   }
-
-  if (window.StockFlowAPI) {
-    try {
-      const res = await window.StockFlowAPI.getAllRequests();
-      if (res && res.success && Array.isArray(res.data) && res.data.length) {
-        const activeList = [];
-        res.data.forEach(r => {
-          if (r.status === 'ปฏิเสธ' || r.status === 'ไม่อนุมัติ') {
-            const alreadyInHistory = state.transactions.some(t => t.referenceNo === r.id && t.type === 'REJECT');
-            if (!alreadyInHistory) {
-              state.transactions.push({
-                id: 'REJ-' + (r.id ? r.id.replace(/[^a-zA-Z0-9]/g, '') : Date.now().toString(36).toUpperCase()),
-                timestamp: r.timestamp || new Date().toISOString(),
-                type: 'REJECT',
-                itemId: 'P001',
-                customItemName: r.product,
-                size: r.size || 'FREE',
-                qty: Number(r.qty) || 1,
-                before: 0,
-                after: 0,
-                delta: 0,
-                factoryId: '',
-                factoryName: r.factory || r.region,
-                recipientName: r.requester,
-                department: r.department,
-                referenceNo: r.id,
-                note: `[ปฏิเสธจาก Google Sheets] ${r.note || 'ไม่อนุมัติ'} (ผู้ขอ: ${r.requester})`,
-                operator: r.approver || 'แอดมิน'
-              });
-              saveLocal();
-            }
-          } else {
-            activeList.push(r);
-          }
-        });
-        requisitions = activeList;
-        if (res.headers) requisitionsHeaders = res.headers;
-        lastReqSync = new Date().toISOString();
-        saveRequisitionsCache();
-        if (page === 'requisitions') render();
-      }
-    } catch (e) {
-      console.warn('[REQUISITIONS SYNC]', e.message);
-    }
+  // Archive missing rows without any inventory movement. Leave native WMS and historical records intact.
+  for(const old of previous){
+    if(reqNative(old)){result.push(old);continue}
+    if(!used.has(old))result.push(old.sourceMissing?old:{...old,sourceMissing:true,missingSince:stamp});
   }
-  reqLoading = false;
-  drawSidebar();
+  return result.sort((a,b)=>String(b.timestamp||'').localeCompare(String(a.timestamp||''))||String(a.id).localeCompare(String(b.id)));
 }
+function normalizeSheetRows(data,fac){
+  if(data?.success!==true||!Array.isArray(data.data))throw Error(fac+' ตอบกลับไม่สมบูรณ์');
+  const rows=[];
+  for(let i=0;i<data.data.length;i++){
+    const r=data.data[i];
+    if(!Array.isArray(r))throw Error(fac+' รูปแบบแถวไม่ถูกต้อง');
+    if(!r.some(v=>String(v??'').trim()))continue;
+    const qty=Number(r[6]);
+    if(!String(r[0]??'').trim()||!String(r[3]??'').trim()||!String(r[4]??'').trim()||!Number.isSafeInteger(qty)||qty<=0||qty>1000000)throw Error(fac+' มีคำขอที่ข้อมูลไม่ครบ แถว '+(data.rowNumbers?.[i]||i+2));
+    rows.push({raw:r,factory:fac,sheetRow:data.rowNumbers?.[i]||null,timestamp:r[0]||'',region:r[1]||fac,department:r[2]||'',requester:r[3]||'',product:r[4]||'',size:r[5]||'',qty,note:r[7]||'',status:r[8]||'รออนุมัติ',approver:r[9]||'',processedDate:r[10]||''});
+  }
+  return rows;
+}
+async function fetchFullRequestSnapshot(api){
+  if(!api||!api.getEndpoint())throw Error('ยังไม่ได้ตั้งค่า Google Sheets API');
+  const parts=await Promise.all(REQ_GROUPS.map(async fac=>{
+    let timer;try{
+      const raw=await Promise.race([api.getRequests(fac),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(fac+' ตอบกลับเกินเวลา')),18000)})]);
+      return {data:normalizeSheetRows(raw,fac),headers:Array.isArray(raw.headers)?raw.headers:[]};
+    }finally{clearTimeout(timer)}
+  }));
+  return {data:parts.flatMap(p=>p.data),headers:parts.find(p=>p.headers.length)?.headers||[]};
+}
+async function loadRequisitions(force=false){
+  if(!isAdmin()||!cloudRow||reqLoading||busy||cloudSaving||cloudPolling||cloudBlocked||reqSending)return false;
+  const epoch=requestEpoch,api=window.StockFlowAPI,endpoint=api?.getEndpoint();
+  reqLoading=true;
+  try{
+    const res=await fetchFullRequestSnapshot(api);
+    if(epoch!==requestEpoch||!isAdmin()||!cloudRow||endpoint!==api.getEndpoint())return false;
+    const stamp=new Date().toISOString(),next=reconcileRequests(requisitions,res.data,state.rejectedHistory,state.transactions,stamp);
+    const different=JSON.stringify(next)!==JSON.stringify(requisitions)||res.headers.length&&JSON.stringify(res.headers)!==JSON.stringify(requisitionsHeaders);
+    requisitions=next;if(res.headers.length)requisitionsHeaders=res.headers;lastReqSync=stamp;
+    if(different)await saveLocal('REQUEST_SYNC',{count:res.data.length});
+    if(epoch!==requestEpoch)return false;
+    reqSyncHealth={state:'ok',message:'',count:res.data.length};
+    return true;
+  }catch(e){
+    if(epoch===requestEpoch){reqSyncHealth={state:'error',message:e.message||String(e)};if(force)toast('ซิงค์ไม่สำเร็จ: '+e.message,true);}
+    return false;
+  }finally{
+    if(epoch===requestEpoch){reqLoading=false;if(page==='dashboard'||page==='requisitions')render();else drawSidebar();}
+  }
+}
+async function verifyRequest(id){
+  const original=requisitions.find(r=>r.id===id);
+  if(closedRequest(original)){toast('คำขอถูกดำเนินการแล้วหรือไม่อยู่ใน Sheet',true);return null;}
+  if(!reqNative(original)&&!await loadRequisitions(false)){toast('ยืนยันกับ Google Sheets ไม่ได้ กรุณาซิงค์ก่อนดำเนินการ',true);return null;}
+  const latest=requisitions.find(r=>r.id===id);
+  if(closedRequest(latest)){toast('คำขอถูกนำออกจาก Sheet หรือดำเนินการแล้ว',true);return null;}
+  return latest;
+}
+function stopReqAutoSync(){clearInterval(reqAutoTimer);reqAutoTimer=null;}
+function startReqAutoSync(){
+  stopReqAutoSync();
+  reqAutoTimer=setInterval(()=>{if(isAdmin()&&!document.hidden&&['dashboard','requisitions'].includes(page)&&!document.querySelector('#overlay')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))loadRequisitions(false).catch(()=>{});},60000);
+}
+
 
 async function boot(){
-  resetInventoryDelete();
-  drawShell();
-  document.querySelector('#view').innerHTML=`<div class="loading">${ico('refresh','spinning')} <span style="margin-left:12px">กำลังเตรียมระบบและซิงค์ AI Operating System...</span></div>`;
-  
-  state = getLocal();
-  imageCache = state.demoImages || {};
-  drawSidebar();
-  render();
-
-  if (window.StockFlowAPI) {
-    try {
-      const isOnline = await window.StockFlowAPI.checkConnection();
-      if (isOnline) {
-        state.mode = 'api';
-        drawSidebar();
-        await loadRequisitions();
-        toast('เชื่อมต่อ StockFlow API สำเร็จ พร้อมประมวลผลข้อมูล AI สด');
-      }
-    } catch (e) {
-      console.log('[API Notice]', e.message);
-    }
+  loginGate();
+  if(window.ForgeCloud?.configured&&window.ForgeCloud.session){
+    try{await openCloud()}catch(e){window.ForgeCloud.clearSession();loginGate();gateError(e)}
   }
 }
-
 window.addEventListener('stockflow:status', (e) => {
   if (e.detail) {
     apiStatus = e.detail;
@@ -592,31 +1877,17 @@ window.addEventListener('stockflow:status', (e) => {
   }
 });
 
-function updateStatusInUI() {
-  const pulse = document.querySelector('#sidebarStatusPulse');
-  const title = document.querySelector('#sidebarStatusTitle');
-  const sub = document.querySelector('#sidebarStatusSub');
-  const modeBadge = document.querySelector('#modeBadge');
-  
-  if (apiStatus.connected) {
-    if (pulse) { pulse.className = 'status-pulse'; }
-    if (title) { title.textContent = 'API ONLINE (CLOUD)'; }
-    if (sub) { sub.textContent = `เชื่อมต่อ Apps Script (${apiStatus.latency||0}ms)`; }
-    if (modeBadge) {
-      modeBadge.innerHTML = `${ico('link')} API v${apiStatus.apiVersion||'7.0'}`;
-      modeBadge.style.cssText = 'border-color:#2a785d;background:#153d33;color:#85ffd4';
-    }
-  } else {
-    if (pulse) { pulse.className = 'status-pulse warn'; }
-    if (title) { title.textContent = 'LOCAL CACHE / READY'; }
-    if (sub) { sub.textContent = apiStatus.message || 'พร้อมซิงค์เมื่อเชื่อมต่อ'; }
-    if (modeBadge) {
-      modeBadge.innerHTML = `${ico('info')} LOCAL DEMO`;
-      modeBadge.style.cssText = '';
-    }
+function updateStatusInUI(){
+  const ready=!!cloudRow&&!cloudBlocked;
+  const pulse=document.querySelector('#sidebarStatusPulse'),title=document.querySelector('#sidebarStatusTitle'),sub=document.querySelector('#sidebarStatusSub'),badge=document.querySelector('#modeBadge');
+  if(pulse)pulse.className='status-pulse'+(ready?'':' warn');
+  if(title)title.textContent=ready?'SUPABASE CLOUD':'CLOUD NOT READY';
+  if(sub)sub.textContent=ready?'คลังกลาง · Google Sheets '+(apiStatus.connected?'ออนไลน์':'ยังไม่เชื่อมต่อ'):'กดซิงค์เพื่อตรวจสอบการเชื่อมต่อ';
+  if(badge){
+    badge.innerHTML=ready?`${ico('refresh')} CLOUD · v${cloudRow.revision}`:`${ico('alert')} ซิงค์ฐานข้อมูล`;
+    badge.style.cssText=ready?'border-color:#2a785d;background:#153d33;color:#85ffd4':'';
   }
 }
-
 function rebuildBalances(){
   const b={};
   state.transactions.forEach(t=>{
@@ -715,9 +1986,9 @@ function drawShell(){
         </div>
         <div class="top-actions">
           <button class="btn small" data-action="openInspector" style="border-color:#387b99;background:#11334c;color:#8be3ff" title="เปิดหน้าต่างตรวจสอบข้อมูลสดจาก API">${ico('link')} API INSPECTOR</button>
-          <button class="demo-warning" id="modeBadge" data-action="checkApi" title="คลิกเพื่อทดสอบการเชื่อมต่อ API">${ico('info')} CHECKING API...</button>
+          <button class="demo-warning" id="modeBadge" data-action="cloudRefresh" title="ซิงค์ฐานข้อมูลกลาง">${ico('info')} CHECKING API...</button>
           <button class="icon-button" data-action="showAlerts" title="การแจ้งเตือน">${ico('bell')}<span class="notif-dot" id="alertDot"></span></button>
-          <span class="avatar" title="ผู้ดูแลระบบคลัง">AD</span>
+          <button class="btn small" data-action="cloudLogout" title="ออกจากระบบ">ออกจากระบบ</button>
         </div>
       </header>
       <main id="view"></main>
@@ -744,17 +2015,17 @@ function drawSidebar(){
       <button class="nav-btn ${page===id?'active':''}" data-page="${id}">
         ${ico(icon)}
         <span class="nav-label">${label}</span>
-        ${id==='requisitions'&&requisitions.length?`<span class="nav-badge api">${requisitions.length}</span>`:''}
+        ${id==='requisitions'&&activeRequests().length?`<span class="nav-badge api">${activeRequests().length}</span>`:''}
         ${id==='dashboard'&&lowVariants().length?`<span class="nav-badge">${lowVariants().length}</span>`:''}
       </button>
     `).join('')}
   </nav>
   <div class="sidebar-bottom">
     <div class="mini-status" id="sidebarMiniStatus" style="cursor:pointer" data-action="openSettings">
-      <span class="status-pulse ${apiStatus.connected?'':'warn'}" id="sidebarStatusPulse"></span>
+      <span class="status-pulse ${cloudRow&&!cloudBlocked?'':'warn'}" id="sidebarStatusPulse"></span>
       <span style="min-width:0;flex:1">
-        <b id="sidebarStatusTitle">${apiStatus.connected?'API ONLINE (CLOUD)':'LOCAL CACHE / READY'}</b>
-        <small id="sidebarStatusSub">${apiStatus.connected?`เชื่อมต่อ Apps Script (${apiStatus.latency||0}ms)`:'ลิ้งก์ config.js & api.js แล้ว'}</small>
+        <b id="sidebarStatusTitle">${cloudRow&&!cloudBlocked?'SUPABASE CLOUD':'CLOUD NOT READY'}</b>
+        <small id="sidebarStatusSub">${cloudRow&&!cloudBlocked?'ข้อมูลคลังกลาง':'กรุณาซิงค์ฐานข้อมูล'}</small>
       </span>
     </div>
     <div class="copyright">FUTURE X V3.0 &nbsp;•&nbsp; 23 FACTORIES / 5 ZONES</div>
@@ -793,11 +2064,16 @@ function render(){
     reports:renderReports,
     history:renderHistory,
     documents:renderDocuments,
-    settings:renderSettings
+    settings:renderSettings,
+    users:renderUsers,
+    costs:renderWmsCosts,
+    audit:renderWmsAudit,
+    archive:renderWmsArchive
   };
   target.innerHTML=(renders[page]||renderDashboard)();
   if(page==='inventory'||page==='dashboard')loadImages();
   if(page==='transactions')updateTransactionHints();
+  if(page==='users')refreshUserList();
 }
 
 function networkSvg(){
@@ -869,13 +2145,14 @@ function renderDashboard(){
   return `
   ${pageHead('COMMAND CENTER / 01','ศูนย์ควบคุมสต็อก','ภาพรวมคลังกลาง • การเคลื่อนไหวสินค้าแบบตรวจสอบย้อนหลังได้',btn('เบิกสินค้า','up','quickOut','primary')+btn('ดูคำขอเบิกจาก API','inbox','goReqs'))}
   
+  ${wmsDashboardCosts()}
   <div class="hero future-hero">
     <div class="hero-content">
       <div class="hero-kicker">${ico('spark')} &nbsp; FUTURE X / UNIFIED SUPPLY NETWORK</div>
       <h2>ONE CENTRAL WAREHOUSE.<br><span>23 CONNECTED FACTORIES.</span></h2>
       <p>คลังกลาง 1 แห่ง • โรงงานปลายทาง 23 แห่ง • 5 เขต — ลิ้งก์ API ตรวจสอบคำขอเบิกสดจาก Google Sheets</p>
       <div class="hero-cta">
-        <button data-page="requisitions" class="btn primary">${ico('inbox')} คำขอเบิกจาก API (${requisitions.length})</button>
+        <button data-page="requisitions" class="btn primary">${ico('inbox')} คำขอเบิกจาก API (${activeRequests().length})</button>
         <button data-action="openInspector" class="btn">${ico('link')} ตรวจสอบข้อมูลสด JSON</button>
       </div>
     </div>
@@ -884,7 +2161,7 @@ function renderDashboard(){
 
   <div class="metrics">
     <div class="metric panel"><div class="metric-top"><span>สินค้าคงเหลือรวม</span><span class="metric-icon">${ico('warehouse')}</span></div><div class="metric-number">${fmt(m.total)}</div><div class="metric-foot">จำนวนสินค้าทุกไซซ์ในคลังกลาง</div></div>
-    <div class="metric panel purple"><div class="metric-top"><span>คำขอเบิกจากโรงงาน</span><span class="metric-icon">${ico('inbox')}</span></div><div class="metric-number" style="color:#a78fff">${fmt(requisitions.length)}</div><div class="metric-foot"><b>${requisitions.filter(r=>r.status!=='จ่ายแล้ว').length}</b> รายการรอตัดจ่าย</div></div>
+    <div class="metric panel purple"><div class="metric-top"><span>คำขอเบิกจากโรงงาน</span><span class="metric-icon">${ico('inbox')}</span></div><div class="metric-number" style="color:#a78fff">${fmt(activeRequests().length)}</div><div class="metric-foot"><b>${requisitions.filter(r=>r.status!=='จ่ายแล้ว').length}</b> รายการรอตัดจ่าย</div></div>
     <div class="metric panel orange"><div class="metric-top"><span>จุดสินค้าใกล้หมด</span><span class="metric-icon">${ico('alert')}</span></div><div class="metric-number">${fmt(m.low)}</div><div class="metric-foot">นับแยกตามสินค้าและไซซ์</div></div>
     <div class="metric panel red"><div class="metric-top"><span>เบิกสุทธิเดือนนี้</span><span class="metric-icon">${ico('up')}</span></div><div class="metric-number">${fmt(m.issued)}</div><div class="metric-foot">หักยอดคืนสินค้าแล้ว</div></div>
   </div>
@@ -1063,7 +2340,7 @@ function renderDashboard(){
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="btn small primary" data-action="openNewReqModal">${ico('plus')} ทดลองส่งคำขอเบิกสดเข้า API</button>
         <button class="btn small" data-action="openInspector">${ico('link')} เปิด Live API Inspector</button>
-        <button class="btn small" data-page="requisitions">${ico('inbox')} ดูตารางคำขอเบิก (${requisitions.length})</button>
+        <button class="btn small" data-page="requisitions">${ico('inbox')} ดูตารางคำขอเบิก (${activeRequests().length})</button>
       </div>
     </div>
 
@@ -1090,11 +2367,11 @@ function renderDashboard(){
  * หน้าแสดงรายการขอเบิกที่เชื่อมโยงกับ API (Requisitions View)
  */
 function renderRequisitions() {
-  let list = requisitions.slice();
+  let list = reqStatusFilter==='ARCHIVED'?requisitions.filter(r=>r.sourceMissing||r.status==='ไม่พบในชีต'):activeRequests();
   if (reqFactoryFilter !== 'ALL') {
     list = list.filter(r => r.factory === reqFactoryFilter || r.region === reqFactoryFilter);
   }
-  if (reqStatusFilter !== 'ALL') {
+  if (reqStatusFilter !== 'ALL' && reqStatusFilter!=='ARCHIVED') {
     list = list.filter(r => r.status === reqStatusFilter);
   }
   if (reqSearch) {
@@ -1102,13 +2379,13 @@ function renderRequisitions() {
     list = list.filter(r => (r.requester + ' ' + r.department + ' ' + r.product + ' ' + r.size + ' ' + r.factory + ' ' + r.note).toLowerCase().includes(q));
   }
 
-  const dispensedCount = requisitions.filter(r => r.status === 'จ่ายแล้ว').length;
-  const pendingCount = requisitions.filter(r => r.status !== 'จ่ายแล้ว').length;
+  const dispensedCount = activeRequests().filter(r => r.status === 'จ่ายแล้ว').length;
+  const pendingCount = activeRequests().filter(r => !closedRequest(r)).length;
 
   const rejectedCount = state.transactions.filter(t => t.type === 'REJECT').length;
 
   return `
-  ${pageHead('API DATA LINK / REQUISITIONS','คำขอเบิกจากโรงงาน (API)','ข้อมูลรายการขอเบิกที่ส่งเข้ามาจาก Google Sheets แบบเรียลไทม์ (action=getRequests)',
+  ${pageHead('API DATA LINK / REQUISITIONS','คำขอเบิกจากโรงงาน (API)','ข้อมูลคำขอจาก Google Sheets · สถานะจ่าย/ปฏิเสธในคลังกลาง Supabase',
     btn('ส่งคำขอเบิกใหม่เข้า API','plus','openNewReqModal','primary') +
     btn('ดึงข้อมูลสดจาก API','refresh','syncRequests') +
     btn('ประวัติรายการที่ปฏิเสธ','clock','viewRejectedHistory') +
@@ -1118,8 +2395,8 @@ function renderRequisitions() {
   <div class="report-grid" style="grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))">
     <div class="panel report-card">
       <p>คำขอเบิกที่ใช้งานอยู่</p>
-      <b style="color:var(--aqua)">${fmt(requisitions.length)}</b>
-      <small>ดึงสดจาก Google Sheets ทุกโรงงาน</small>
+      <b style="color:var(--aqua)">${fmt(activeRequests().length)}</b>
+      <small>ซิงค์จาก Google Sheets เดิม</small>
     </div>
     <div class="panel report-card">
       <p>ตัดจ่ายสต็อกแล้ว</p>
@@ -1129,7 +2406,7 @@ function renderRequisitions() {
     <div class="panel report-card">
       <p>รอการตัดจ่าย / อนุมัติ</p>
       <b style="color:var(--orange)">${fmt(pendingCount)}</b>
-      <small>คลิก "จ่ายแล้ว (ตัดสต็อก)" หรือ "ปฏิเสธ"</small>
+      <small>อนุมัติก่อน แล้วจึงตัดจ่าย หรือปฏิเสธ</small>
     </div>
     <div class="panel report-card" style="cursor:pointer" data-action="viewRejectedHistory" title="คลิกเพื่อเปิดดูในหน้าประวัติ">
       <p>ประวัติปฏิเสธคำขอ</p>
@@ -1150,8 +2427,10 @@ function renderRequisitions() {
       <option value="โรงงานรังสิต" ${reqFactoryFilter==='โรงงานรังสิต'?'selected':''}>โรงงานรังสิต</option>
     </select>
     <select id="reqStatusSelect" class="filter-select">
-      <option value="ALL">ทุกสถานะ</option>
-      <option value="จ่ายแล้ว" ${reqStatusFilter==='จ่ายแล้ว'?'selected':''}>จ่ายแล้ว (ตัดสต็อกแล้ว)</option>
+      <option value="ALL">คำขอที่อยู่ใน Sheet</option>
+      <option value="ARCHIVED" ${reqStatusFilter==='ARCHIVED'?'selected':''}>รายการที่หายจาก Sheet (ประวัติ)</option>
+      <option value="อนุมัติแล้ว" ${reqStatusFilter==='อนุมัติแล้ว'?'selected':''}>อนุมัติแล้ว</option>
+      <option value="จ่ายแล้ว" ${reqStatusFilter==='จ่ายแล้ว'?'selected':''}>จ่ายแล้ว</option>
       <option value="รออนุมัติ" ${reqStatusFilter==='รออนุมัติ'?'selected':''}>รออนุมัติ / อื่นๆ</option>
     </select>
   </div>
@@ -1160,7 +2439,7 @@ function renderRequisitions() {
     <div class="panel-title">
       <div>
         <h3>ตารางคำขอเบิก (ดึงสดจาก Google Sheets)</h3>
-        <span class="hint">ซิงค์ล่าสุด: ${lastReqSync ? when(lastReqSync) : 'ยังไม่ได้ซิงค์'}</span>
+        <span class="hint">${esc(reqSyncLabel())}</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <span class="pill">${fmt(list.length)} รายการ</span>
@@ -1198,20 +2477,19 @@ function renderRequisitions() {
               <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis" title="${esc(r.note)}">${esc(r.note || '—')}</td>
               <td>
                 <span class="pill ${r.status==='จ่ายแล้ว'?'':'warn'}" style="${r.status==='จ่ายแล้ว'?'border-color:#2a785d;color:#7affd6;background:#153d33':''}">
-                  ${r.status==='จ่ายแล้ว' ? `${ico('check')} จ่ายแล้ว (ตัดสต็อกแล้ว)` : `${ico('clock')} ${esc(r.status || 'รออนุมัติ')}`}
+                  ${r.status==='จ่ายแล้ว' ? `${ico('check')} จ่ายแล้ว` : `${ico('clock')} ${esc(r.status || 'รออนุมัติ')}`}
                 </span>
               </td>
               <td><small>${esc(r.approver || '—')} ${r.processedDate ? '<br>'+esc(r.processedDate) : ''}</small></td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center">
-                  ${r.status === 'จ่ายแล้ว' ? `
-                    <span class="pill success" style="font-size:11px;padding:3px 8px;border-color:#2a785d;color:#7affd6;background:#153d33;white-space:nowrap" title="รายการนี้ตัดสต็อกเรียบร้อยแล้ว">
-                      ${ico('check')} ตัดสต็อกแล้ว
+                  ${closedRequest(r) ? `
+                    <span class="pill success" style="font-size:11px;padding:3px 8px;border-color:#2a785d;color:#7affd6;background:#153d33;white-space:nowrap" title="คำขอนี้ไม่สามารถตัดจ่ายซ้ำได้">
+                      ${ico('check')} ${esc(r.sourceMissing?'ไม่พบในชีต · '+r.status:r.status)}
                     </span>
                   ` : `
-                    <button class="btn small primary" data-action="fulfillReqInstant" data-id="${esc(r.id)}" title="อนุมัติจ่ายแล้ว และตัดสต็อกคลังกลางทันที" style="white-space:nowrap">
-                      ${ico('up')} จ่ายแล้ว (ตัดสต็อก)
-                    </button>
+                    ${r.status==='อนุมัติแล้ว'?'<button class="btn small primary" data-action="fulfillReqInstant" data-id="'+esc(r.id)+'">ตัดจ่ายสต็อก</button>':'<button class="btn small primary" data-action="approveReq" data-id="'+esc(r.id)+'">อนุมัติ</button>'}
+
                     <button class="btn small danger" data-action="rejectReq" data-id="${esc(r.id)}" style="background:#3a181d;color:#ff7a88;border-color:#83232f;white-space:nowrap" title="ปฏิเสธคำขอนี้ ลบออกจากตาราง และบันทึกลงประวัติ">
                       ${ico('x')} ปฏิเสธ
                     </button>
@@ -1329,19 +2607,19 @@ function nextInventoryDeleteConfirm(){
       <button class="btn inventory-delete-btn" data-action="inventoryDeleteCommit">${ico('trash')} ยืนยันลบจริง (${fmt(items.length)} รายการ)</button>
     </div>`);
 }
-function commitInventoryDelete(){
+async function commitInventoryDelete(){
   if(inventoryDeleteStage!==2)return;
   const items=validateInventoryDeleteDraft();
   if(!items)return;
   const ids=new Set(items.map(p=>p.id)),now=new Date().toISOString();
   const next={...state,items:state.items.map(p=>ids.has(p.id)?{...p,active:false,deletedAt:now,updatedAt:now}:p)};
   try{
-    localStorage.setItem(DEMO_KEY,JSON.stringify(next));
+    state=next;
+    await saveLocal('PRODUCT_DELETE',{skus:items.map(p=>p.sku)});
   }catch(e){
-    toast('บันทึกการลบไม่สำเร็จ สินค้ายังไม่ได้ถูกลบ กรุณาสำรองข้อมูลและลองใหม่',true);
+    toast('ไม่สามารถยืนยันการลบ: '+e.message,true);
     return;
   }
-  state=next;
   resetInventoryDelete();
   closeModal();
   render();
@@ -1358,35 +2636,15 @@ function renderInventory(){
   return `
   ${pageHead('INVENTORY / 02','คลังสินค้าทั้งหมด','ทะเบียนสินค้า รูปภาพ ไซซ์ และจำนวนคงเหลือของคลังกลาง',
     inventoryDeleteMode?btn('ยกเลิกเลือกลบ','x','inventoryDeleteCancel'):
-    btn('Set Zero ทั้งหมด','refresh','setZeroAllStock') +
+    btn('นำเข้า Excel / CSV','plus','wmsImportCatalog') +
+    btn('ส่งออก Excel','download','wmsExportXlsx') +
+    btn('ค้นหาจาก QR / SKU','search','wmsScan') +
     btn('กรอกยอดตรวจนับ (COUNT)','repeat','quickCount') +
     btn('รับสินค้าเข้า','down','quickIn') +
     btn('พิมพ์รายงานคงคลัง A4','clipboard','printStock') +
     btn('ลบสินค้า','trash','inventoryDeleteStart','inventory-delete-btn')
   )}
 
-  ${inventoryDeleteMode?'':`<div class="panel" style="background:#091522;border:1px solid #1a3c5e;border-radius:10px;padding:12px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-    <div style="display:flex;align-items:center;gap:12px">
-      <span style="font-size:24px">⚡</span>
-      <div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <b style="color:#6be4ff;font-size:14px">โหมดเริ่มต้นใช้งานจริง (Stock Set Zero)</b>
-          <span class="pill" style="border-color:#1e4976;background:#0d2238;color:#7ee0ff;font-size:11px">พร้อมให้แอดมินกรอกยอดจริง</span>
-        </div>
-        <div class="hint" style="color:#94a3b8;margin-top:2px">ยอดอุปกรณ์ทั้งหมดถูก Set Zero เป็น 0 เพื่อให้แอดมินกรอกยอดตรวจนับจริงตามคลัง</div>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <button class="btn small primary" data-action="quickCount">${ico('repeat')} กรอกยอดตรวจนับจริง (COUNT)</button>
-      <button class="btn small" data-action="quickIn">${ico('down')} บันทึกรับเข้า (IN)</button>
-      <button class="btn small flat" data-action="setZeroAllStock" title="คลิกเพื่อ Set Zero ใหม่อีกครั้ง">${ico('refresh')} Set Zero</button>
-    </div>
-  </div>`}
-
-  ${inventoryDeleteMode?`<div class="inventory-delete-bar">
-    <div><div class="inventory-delete-title">เลือกสินค้าที่ต้องการลบ · เลือกแล้ว ${fmt(inventoryDeleteSelected.size)} รายการ</div><div class="hint">แตะการ์ดสินค้าเพื่อเลือกหรือยกเลิกการเลือก (ลบได้เมื่อทุกไซซ์คงเหลือ 0)</div></div>
-    <div class="action-row"><button class="btn flat" data-action="inventoryDeleteCancel">ยกเลิก</button><button class="btn inventory-delete-btn" data-action="inventoryDeleteReview" ${inventoryDeleteSelected.size?'':'disabled'}>${ico('trash')} ลบรายการที่เลือก (${fmt(inventoryDeleteSelected.size)})</button></div>
-  </div>`:''}
   <div class="toolbar">
     <div class="searchbox">${ico('search')}<input id="inventorySearch" placeholder="ค้นหาชื่อสินค้า หรือ SKU..." value="${esc(inventoryQuery)}"></div>
     <select id="inventoryCat" class="filter-select">
@@ -1422,6 +2680,7 @@ function renderInventory(){
               <button class="btn tiny" data-action="quickCountItem" data-id="${esc(p.id)}" title="กรอกยอดตรวจนับจริงของสินค้านี้" style="font-size:11px;padding:3px 8px">
                 ${ico('edit')} กรอกยอดจริง
               </button>
+              <button class="btn tiny" data-action="wmsQr" data-id="${esc(p.id)}">QR</button>
               <button class="linkish" data-action="quickItem" data-id="${esc(p.id)}">ทำรายการ →</button>
             </div>`}
           </div>
@@ -1961,10 +3220,52 @@ async function openLiveInspector(action = 'getRequests', factory = 'โรงง
   }
 }
 
+let userListBusy=false,userMutationBusy=false;
+function renderUsers(){
+  return pageHead('','จัดการผู้ใช้งาน','ผู้ดูแลหลัก 2 บัญชี · Viewer ดูข้อมูลสินค้าเท่านั้น')+
+  '<section class="panel panel-pad" style="margin-bottom:16px"><div class="panel-title"><h3>เพิ่มบัญชี Viewer</h3></div><form id="createViewerForm" style="display:grid;gap:12px;max-width:480px"><label>อีเมล<input class="filter-select" name="email" type="email" autocomplete="off" required style="display:block;width:100%;margin-top:6px"></label><label>รหัสผ่านเริ่มต้น (อย่างน้อย 12 ตัวอักษร)<input class="filter-select" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required style="display:block;width:100%;margin-top:6px"></label><button class="btn primary" type="submit">สร้างบัญชี Viewer</button></form><p class="hint">ส่งอีเมลและรหัสผ่านเริ่มต้นให้ผู้ใช้ผ่านช่องทางที่ปลอดภัย ระบบไม่ส่งรหัสผ่านทางอีเมล</p></section><section class="panel panel-pad"><div class="panel-title"><h3>บัญชีผู้ใช้งาน</h3><button id="reloadUsers" class="btn small" data-action="reloadUsers">รีเฟรช</button></div><p id="userListStatus" class="hint">กำลังโหลด…</p><div style="overflow-x:auto"><table style="min-width:480px;width:100%"><thead><tr><th>อีเมล</th><th>สิทธิ์</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="userRows"></tbody></table></div></section>';
+}
+async function refreshUserList(){
+  const target=document.querySelector('#userRows'),status=document.querySelector('#userListStatus');
+  if(!target||!status||userListBusy||window.ForgeCloud.member?.role!=='admin')return;
+  userListBusy=true;
+  status.textContent='กำลังโหลดรายชื่อ…';
+  try{
+    const r=await window.ForgeCloud.manage('list');
+    if(!target.isConnected)return;
+    target.innerHTML=(r.members||[]).map(m=>'<tr><td>'+esc(m.email)+'</td><td>'+ (m.role==='admin'?'Admin · ผู้ดูแลหลัก':'Viewer · ดูอย่างเดียว')+'</td><td>'+ (m.active?'เปิดใช้งาน':'ระงับ')+'</td><td>'+ (m.role==='viewer'?'<button class="btn small '+(m.active?'warn':'primary')+'" data-action="toggleViewer" data-user-id="'+esc(m.user_id)+'" data-active="'+String(!m.active)+'">'+(m.active?'ระงับ':'เปิดใช้งาน')+'</button>':'บัญชีหลัก')+'</td></tr>').join('');
+    status.textContent='ทั้งหมด '+(r.members||[]).length+' บัญชี';
+  }catch(e){if(status.isConnected)status.textContent=e.message}
+  finally{userListBusy=false;if(page==='users'&&!target.isConnected)refreshUserList()}
+}
+async function createViewer(form){
+  if(userMutationBusy||window.ForgeCloud.member?.role!=='admin')return;
+  const data=new FormData(form),button=form.querySelector('button');
+  if(!confirm('ยืนยันสร้างบัญชีผู้ใช้สำหรับดูสต็อกเท่านั้น?'))return;
+  userMutationBusy=true;button.disabled=true;
+  try{
+    const r=await window.ForgeCloud.manage('create',{email:data.get('email'),password:data.get('password')});
+    form.reset();toast(r.message||'สร้างบัญชีเรียบร้อย');await refreshUserList();
+  }catch(e){toast(e.message,true)}
+  finally{userMutationBusy=false;button.disabled=false}
+}
+async function toggleViewer(button){
+  if(userMutationBusy||window.ForgeCloud.member?.role!=='admin')return;
+  const active=button.dataset.active==='true';
+  if(!confirm(active?'ยืนยันเปิดใช้งานบัญชี Viewer?':'ยืนยันระงับการเข้าถึงคลังสินค้าของบัญชีนี้?'))return;
+  userMutationBusy=true;button.disabled=true;
+  try{
+    const r=await window.ForgeCloud.manage('setActive',{user_id:button.dataset.userId,active});
+    toast(r.message);await refreshUserList();
+  }catch(e){toast(e.message,true)}
+  finally{userMutationBusy=false;button.disabled=false}
+}
 function renderSettings(){
+  const legacy=legacyPayload();
   const apiUrl = window.STOCKFLOW_CONFIG?.apiUrl || window.STOCKFLOW_API_URL || '';
   return `
   ${pageHead('SYSTEM & API / 07','ตั้งค่าระบบ & API Inspector','การเชื่อมต่อ 2 ไฟล์ (config.js & api.js) และตรวจสอบข้อมูลดิบจาก API')}
+  <section class="panel panel-pad" style="margin-bottom:16px"><div class="panel-title"><h3>ฐานข้อมูลคลังกลาง Supabase</h3><b>${cloudBlocked?'ต้องซิงค์ใหม่':'ออนไลน์ · Revision '+cloudRow?.revision}</b></div><p class="hint">ยอดสต็อก สินค้า รูปภาพ ประวัติ และสถานะการดำเนินการร่วมกันทุกเครื่อง ส่วนคำขอเบิกดึงจาก Google Sheets เดิม</p><div class="action-row">${btn('ซิงค์ฐานข้อมูลกลาง','refresh','cloudRefresh','primary')}${btn('ออกจากระบบ','x','cloudLogout')}</div></section>
   <div class="settings-grid">
     <section class="panel panel-pad">
       <div class="panel-title"><h3>สถานะการเชื่อมต่อ API (2 ไฟล์)</h3>${ico('link')}</div>
@@ -1979,7 +3280,7 @@ function renderSettings(){
       <div class="settings-line">
         <span>สถานะเซิร์ฟเวอร์</span>
         <b style="color:${apiStatus.connected?'var(--green)':'var(--orange)'}">
-          ${apiStatus.connected?'CONNECTED (ออนไลน์)':'OFFLINE / LOCAL CACHE'}
+          ${apiStatus.connected?'CONNECTED (ออนไลน์)':'GOOGLE SHEETS OFFLINE'}
         </b>
       </div>
       <div class="settings-line">
@@ -1992,14 +3293,14 @@ function renderSettings(){
       </div>
       <div class="settings-line">
         <span>จำนวนคำขอเบิกที่พบใน API</span>
-        <b style="color:var(--aqua)">${fmt(requisitions.length)} รายการ</b>
+        <b style="color:var(--aqua)">${fmt(activeRequests().length)} รายการ</b>
       </div>
       
       <div style="margin-top:15px">
         <label style="font-size:11px;font-weight:700;color:#9cb5c6;display:block;margin-bottom:6px">Google Apps Script Web App URL (ลงท้ายด้วย /exec):</label>
         <div style="display:flex;gap:8px">
-          <input id="settingApiUrl" value="${esc(apiUrl)}" style="font-size:11px;font-family:monospace;background:#061424;border:1px solid #234c6e;color:#b2ebff;border-radius:8px;padding:8px 12px;flex:1">
-          <button class="btn primary small" data-action="saveApiUrl">${ico('check')} บันทึก</button>
+          <input id="settingApiUrl" readonly value="${esc(apiUrl)}" style="font-size:11px;font-family:monospace;background:#061424;border:1px solid #234c6e;color:#b2ebff;border-radius:8px;padding:8px 12px;flex:1">
+          <span class="hint">ตั้งค่าที่ config.js เพื่อให้ทุกเครื่องใช้ URL เดียวกัน</span>
         </div>
       </div>
       <div class="action-row" style="margin-top:14px">
@@ -2013,14 +3314,15 @@ function renderSettings(){
       <div class="panel-title"><h3>ส่งออกและสำรองข้อมูล</h3>${ico('download')}</div>
       <p class="hint" style="margin-bottom:14px">สำรองรายการสินค้า โรงงาน ประวัติ และยอดคงเหลือปัจจุบัน</p>
       <div style="display:grid;gap:8px">
-        ${btn('สำรองข้อมูลทั้งระบบ (JSON)','download','backupJson')}
+        ${btn('สำรองข้อมูลคลังกลาง (JSON)','download','backupJson')}
+        ${legacy?`<p class="hint">พบข้อมูลจากเว็บเดิมบนเบราว์เซอร์นี้ (${legacy.inventory.items.length} สินค้า / ${legacy.inventory.transactions.length} ธุรกรรม) ยังไม่ถูกลบหรือเขียนทับ กรุณาสำรองไว้หากข้อมูลต่างจากคลังกลาง</p>${btn('สำรองข้อมูลเดิมจากเครื่องนี้ (JSON)','download','backupLegacyJson')}`:''}
         ${btn('ส่งออกรายการคำขอเบิก (CSV)','download','exportRequisitions')}
         ${btn('รายงานยอดสินค้าคงเหลือ (CSV)','download','exportStock')}
         ${btn('ธุรกรรมทั้งหมด (CSV)','download','exportHistory')}
       </div>
       <div class="divider"></div>
       <div class="action-row">
-        ${btn('รีเซ็ตข้อมูลตัวอย่างกลับเป็นค่าเริ่มต้น','refresh','resetDemoConfirm','warn')}
+        <p class="hint">ปิดการรีเซ็ตข้อมูลทั้งระบบในโหมดคลังกลางเพื่อป้องกันประวัติสูญหาย ใช้ตรวจนับ (COUNT) เพื่อปรับยอด</p>
       </div>
     </section>
   </div>
@@ -2260,6 +3562,7 @@ function updateLiveReqPayload() {
 }
 
 async function submitNewRequisition() {
+  if(cloudBlocked||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
   const fac = document.getElementById('reqFormFactory')?.value;
   const dept = document.getElementById('reqFormDept')?.value;
   const requester = document.getElementById('reqFormRequester')?.value;
@@ -2295,77 +3598,24 @@ async function submitNewRequisition() {
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `${ico('refresh', 'spinning')} กำลังส่งข้อมูลไปยัง Google Apps Script...`;
+    btn.innerHTML = `${ico('refresh', 'spinning')} กำลังส่งคำขอไป Google Sheets...`;
   }
 
   try {
-    const t0 = performance.now();
-    let response;
-    if (window.StockFlowAPI && typeof window.StockFlowAPI.saveRequest === 'function') {
-      response = await window.StockFlowAPI.saveRequest(payload);
-    } else {
-      await new Promise(r => setTimeout(r, 400));
-      response = {
-        success: true,
-        message: 'บันทึกคำขอเบิกเรียบร้อยแล้ว',
-        requestId: 'REQ-' + (fac.replace(/โรงงาน/g, '').trim() || 'FAC') + '-' + Date.now().toString(36).toUpperCase(),
-        timestamp: new Date().toISOString()
-      };
+    reqSending=true;
+    const response=await window.StockFlowAPI.saveRequest(payload);
+    if(!response?.success)throw new Error(response?.message||'Google Sheets ไม่ยืนยันการบันทึก');
+    if(resultBox){
+      resultBox.style.display='block';
+      resultBox.textContent='Google Sheets ยืนยันรับคำขอแล้ว กำลังซิงค์รายการเข้าสู่คลังกลาง';
     }
-    const elapsed = Math.round(performance.now() - t0);
+    reqSending=false;
+    const synced=await loadRequisitions(true);
+    closeModal();render();
+    toast(synced?'บันทึกคำขอ Google Sheets และซิงค์สำเร็จ':'Google Sheets ยืนยันบันทึกแล้ว แต่ซิงค์ยังไม่สำเร็จ — กดดึงข้อมูลสด ห้ามส่งคำขอซ้ำ',!synced);
 
-    const nowTh = new Intl.DateTimeFormat('th-TH', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(new Date());
-    const newItems = products.map((p, idx) => ({
-      id: `${response.requestId || 'REQ'}-${idx + 1}`,
-      timestamp: nowTh,
-      region: byId(state.factories, fac)?.region || fac,
-      factory: fac,
-      department: dept,
-      requester: requester,
-      product: p.name,
-      size: p.size,
-      qty: p.quantity,
-      note: note,
-      status: 'รออนุมัติ',
-      approver: '',
-      processedDate: '',
-      payload: {
-        action: 'saveRequest',
-        factory: fac,
-        department: dept,
-        requester: requester,
-        products: [p],
-        note: note
-      }
-    }));
-
-    requisitions.unshift(...newItems);
-    saveRequisitionsCache();
-
-    if (resultBox) {
-      resultBox.style.display = 'block';
-      resultBox.innerHTML = `
-        <div style="background:#092e21;border:1px solid #1a825b;border-radius:10px;padding:12px;margin-top:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#6affc4">${ico('check')} ส่งคำขอเบิกเข้า API สำเร็จ! (${elapsed}ms)</b>
-            <span class="pill" style="background:#134433;color:#85ffd4">HTTP 200 OK</span>
-          </div>
-          <p style="font-size:11px;color:#c9f9e7;margin:0 0 8px 0">${esc(response.message)} (รหัส ${esc(response.requestId)})</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn small primary" onclick="closeModal(); go('requisitions');">
-              ${ico('inbox')} ไปที่หน้าคำขอเบิกเพื่อตัดจ่ายสต็อก
-            </button>
-            <button type="button" class="btn small" onclick="closeModal(); render();">
-              ปิดหน้าต่าง
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    toast(`ส่งคำขอเบิกเข้า API สำเร็จ! (รหัส ${response.requestId || ''})`);
-    render();
   } catch (err) {
+    reqSending=false;
     toast(`เกิดข้อผิดพลาดในการส่ง API: ${err.message}`, true);
     if (btn) {
       btn.disabled = false;
@@ -2374,9 +3624,10 @@ async function submitNewRequisition() {
   }
 }
 
-function doRejectRequisition(reqId, reason) {
-  const req = requisitions.find(r => r.id === reqId);
-  if (!req) {
+async function doRejectRequisition(reqId, reason) {
+  if(cloudBlocked||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
+  const req = await verifyRequest(reqId);
+  if (!req || closedRequest(req)) {
     closeModal();
     return;
   }
@@ -2389,11 +3640,12 @@ function doRejectRequisition(reqId, reason) {
   
   const size = (matched && matched.sizes.includes(req.size)) ? req.size : (matched?.sizes[0] || req.size || 'FREE');
   const fac = state.factories.find(f => f.name.includes(req.factory) || f.region.includes(req.region || req.factory));
+  if(!matched){toast("ไม่พบสินค้าที่เกี่ยวข้อง",true);return}
   const currentStock = stock(matched.id, size);
   
   // 1. บันทึกลงในประวัติ (Audit Trail / Transactions) ว่า "ปฏิเสธ" (ไม่ตัดสต็อก delta = 0)
   const rejTx = {
-    id: 'REJ-' + Date.now().toString(36).toUpperCase(),
+    id: 'REJ-' + crypto.randomUUID(),
     timestamp: new Date().toISOString(),
     type: 'REJECT',
     itemId: matched.id,
@@ -2409,7 +3661,7 @@ function doRejectRequisition(reqId, reason) {
     department: req.department,
     referenceNo: req.id,
     note: `[ปฏิเสธคำขอเบิก] ${reason} (ผู้ขอ: ${req.requester}, แผนก: ${req.department || '—'})`,
-    operator: 'แอดมินคลังกลาง',
+    operator: wmsActor(),
     rejectReason: reason,
     originalReq: { ...req, rejectedAt: new Date().toISOString(), rejectReason: reason }
   };
@@ -2417,11 +3669,10 @@ function doRejectRequisition(reqId, reason) {
   state.transactions.push(rejTx);
   state.rejectedHistory = state.rejectedHistory || [];
   state.rejectedHistory.push(rejTx.originalReq);
-  saveLocal();
   
   // 2. ลบออกจากตารางคำขอเบิกไปเลย (ลบสดจาก active requisitions)
-  requisitions = requisitions.filter(r => r.id !== reqId);
-  saveRequisitionsCache();
+  req.status='ปฏิเสธ';req.approver=wmsActor();req.processedDate=new Date().toISOString();
+  try{await saveLocal('REQUEST_REJECT',{requestId:reqId,reason})}catch(e){toast(e.message,true);return}
   
   closeModal();
   render();
@@ -2483,14 +3734,14 @@ function showRawRequisitionJson(reqId) {
     </div>
 
     <div class="action-row" style="justify-content:space-between">
-      ${req.status === 'จ่ายแล้ว' ? `
+      ${closedRequest(req) ? `
         <span class="pill success" style="font-size:12px;padding:4px 10px;border-color:#2a785d;color:#7affd6;background:#153d33">
-          ${ico('check')} รายการนี้จ่ายแล้ว (ตัดสต็อกแล้ว)
+          ${ico('check')} ${esc(req.sourceMissing?'ไม่พบในชีต':req.status)}
         </span>
       ` : `
         <div style="display:flex;gap:8px">
-          <button class="btn primary small" data-action="fulfillReqInstant" data-id="${esc(req.id)}" title="อนุมัติจ่ายแล้ว และตัดสต็อกทันที">
-            ${ico('up')} จ่ายแล้ว (ตัดสต็อก)
+          <button class="btn primary small" data-action="${req.status==='อนุมัติแล้ว'?'fulfillReqInstant':'approveReq'}" data-id="${esc(req.id)}">
+            ${req.status==='อนุมัติแล้ว'?'ตัดจ่ายสต็อก':'อนุมัติ'}
           </button>
           <button class="btn small danger" data-action="rejectReq" data-id="${esc(req.id)}" style="background:#3a181d;color:#ff7a88;border-color:#83232f" title="ปฏิเสธคำขอ">
             ${ico('x')} ปฏิเสธ
@@ -2533,9 +3784,10 @@ function showModal(html){
 }
 
 function closeModal(){
+  wmsStopScan();
   inventoryDeleteStage=0;
   inventoryDeleteDraft=[];
-  document.querySelector('#overlay-root').innerHTML='';
+  const root=document.querySelector('#overlay-root');if(root)root.innerHTML='';
 }
 
 function editItem(id=''){
@@ -2603,6 +3855,7 @@ async function handleImage(file){
 }
 
 async function saveProduct(form){
+  if(!cloudRow||cloudBlocked||cloudSaving||cloudPolling||reqLoading||reqSending){toast('โปรดซิงค์ฐานข้อมูลก่อนทำรายการ',true);return}
   const values=new FormData(form),sizes=[...form.querySelectorAll('.sizeOption:checked')].map(x=>x.value),obj={id:editingItemId||'',sku:String(values.get('sku')||'').trim().toUpperCase(),name:String(values.get('name')||'').trim(),category:values.get('category'),unit:values.get('unit'),sizes,minimum:Number(values.get('minimum')),description:String(values.get('description')||''),imageData:photoData};
   if(!obj.sku||!obj.name||!sizes.length){toast('กรุณากรอกข้อมูลสินค้าและเลือกไซซ์',true);return}
   if(!/^[A-Z0-9._-]+$/.test(obj.sku)){toast('รหัสสินค้าใช้ A-Z, 0-9, จุด, - หรือ _ เท่านั้น',true);return}
@@ -2614,7 +3867,8 @@ async function saveProduct(form){
   try{
     if(state.items.some(x=>x.sku.toUpperCase()===obj.sku&&x.id!==obj.id))throw new Error('รหัสสินค้าซ้ำ');
     const old=byId(state.items,obj.id);
-    obj.id=obj.id||'PRD-'+Date.now().toString(36).toUpperCase();
+    if(old&&old.sizes.some(z=>!sizes.includes(z)&&stock(old.id,z)!==0))throw Error('ต้องจัดการยอดของไซซ์ที่จะนำออกให้เป็น 0 ก่อน');
+    obj.id=obj.id||'PRD-'+crypto.randomUUID();
     obj.imageFileId=obj.imageData?'DEMO-'+obj.id:old?.imageFileId||'';
     obj.active=true;
     obj.updatedAt=new Date().toISOString();
@@ -2625,7 +3879,7 @@ async function saveProduct(form){
     }
     delete obj.imageData;
     if(old)Object.assign(old,obj);else state.items.push(obj);
-    saveLocal();
+    await saveLocal('PRODUCT_SAVE',{sku:obj.sku,name:obj.name});
     closeModal();
     render();
     toast('บันทึกข้อมูลสินค้าเรียบร้อย');
@@ -2685,6 +3939,7 @@ function updateQtyOnly(){
 }
 
 async function transact(form){
+  if(!cloudRow||cloudBlocked||cloudSaving||cloudPolling||reqLoading||reqSending){toast('โปรดซิงค์ฐานข้อมูลก่อนทำรายการ',true);return}
   const data=new FormData(form),obj={
     type:txType,
     itemId:String(data.get('itemId')),
@@ -2709,6 +3964,7 @@ async function transact(form){
     }
   }
   if((obj.type==='OUT'||obj.type==='RETURN')&&!byId(state.factories,obj.factoryId)){toast('กรุณาเลือกโรงงาน',true);return}
+  if(obj.type==='OUT'&&obj.referenceNo&&requisitions.some(r=>r.id===obj.referenceNo)){toast('กรุณาอนุมัติและตัดจ่ายจากหน้าคำขอเบิกโดยตรง',true);return}
   if(obj.type==='OUT'&&obj.qty>before){toast('สต็อกคงเหลือไม่เพียงพอสำหรับการเบิก',true);return}
   if(obj.type==='RETURN'&&obj.qty>factoryOutstanding(obj.itemId,obj.size,obj.factoryId)){toast('จำนวนคืนเกินยอดเบิกสุทธิของโรงงานนี้',true);return}
   if(obj.type==='COUNT'&&!obj.note){toast('การตรวจนับต้องระบุเหตุผลในการปรับยอด',true);return}
@@ -2721,15 +3977,16 @@ async function transact(form){
     const delta=txType==='COUNT'?obj.qty-before:txType==='OUT'?-obj.qty:obj.qty;
     const newTx={
       ...obj,
-      id:'TX-'+Date.now().toString(36).toUpperCase(),
+      id:'TX-'+crypto.randomUUID(),
+      operator:obj.operator||wmsActor(),
       timestamp:new Date().toISOString(),
       before,
       after:before+delta,
       delta
     };
     state.transactions.push(newTx);
-    rebuildBalances();
-    saveLocal();
+    state.balances[key(newTx.itemId,newTx.size)]=newTx.after;
+    await saveLocal(obj.type,{sku:item.sku,size:obj.size,qty:obj.qty,transaction:newTx.id});
 
     lastTransactionId=newTx.id;
     form.reset();
@@ -2783,6 +4040,18 @@ function backupJson(){
   toast('ดาวน์โหลดสำรองข้อมูล JSON แล้ว');
 }
 
+function backupLegacyJson(){
+  try{
+    const data=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');
+    if(!validInventory(data))throw new Error('ไม่พบข้อมูลคลังเดิมในเบราว์เซอร์นี้');
+    let cached={};
+    try{cached=JSON.parse(localStorage.getItem('forge_cached_requests')||'{}')||{};}catch{}
+    const copy={...data,exportedAt:new Date().toISOString(),cachedRequisitions:Array.isArray(cached.items)?cached.items:[]};
+    downloadText('FORGE_Legacy_Backup_'+isoDay(new Date().toISOString())+'.json',JSON.stringify(copy,null,2),'application/json;charset=utf-8');
+    toast('ดาวน์โหลดข้อมูลเดิมแล้ว โดยไม่เปลี่ยนคลังกลาง');
+  }catch(e){toast(e.message||'สำรองข้อมูลเดิมไม่สำเร็จ',true)}
+}
+
 function loadImages(ids){
   patchImages();
 }
@@ -2817,7 +4086,7 @@ function confirmResetDemo(){
       <div>
         <div class="eyebrow" style="color:var(--red)">CONFIRM RESET</div>
         <h2>รีเซ็ตข้อมูลตัวอย่าง?</h2>
-        <p class="hint">ข้อมูลที่บันทึกไว้ในเบราว์เซอร์นี้จะกลับสู่ค่าตั้งต้น 23 โรงงาน</p>
+        <p class="hint">ข้อมูลคลังกลางของทุกเครื่องจะกลับสู่ค่าตั้งต้น 23 โรงงาน</p>
       </div>
       <button class="icon-button" data-action="closeModal">${ico('x')}</button>
     </div>
@@ -2830,6 +4099,7 @@ function confirmResetDemo(){
 
 // จัดการเหตุการณ์การคลิกทั้งหมด
 document.addEventListener('click',async e=>{
+  if(!cloudRow||cloudSaving||cloudPolling||reqLoading||busy||reqSending)return;
   const pageEl=e.target.closest('[data-page]');
   if(pageEl){go(pageEl.dataset.page);return}
   const region=e.target.closest('[data-region]');
@@ -2840,7 +4110,24 @@ document.addEventListener('click',async e=>{
   if(!a)return;
   const action=a.dataset.action;
   
-  switch(action){
+  if(cloudBlocked&&!['cloudRefresh','cloudLogout','backupJson','backupLegacyJson','menu','closeModal','reloadUsers','toggleViewer'].includes(action)){toast('กรุณาซิงค์ข้อมูลกลางก่อนทำรายการ',true);return}
+  try{switch(action){
+    case 'cloudRefresh': await refreshCloud(); break;
+    case 'wmsBackInventory': go('inventory'); break;
+    case 'wmsRestoreProduct': await wmsRestoreProduct(a.dataset.id); break;
+    case 'wmsExportCost': wmsExportCosts(); break;
+    case 'wmsCostOpening': wmsCostOpeningModal(a.dataset.id,a.dataset.size); break;
+    case 'wmsExportXlsx': wmsExportStockXlsx(); break;
+    case 'wmsCatalogTemplate': wmsCatalogTemplate(); break;
+    case 'wmsImportCatalog': wmsImportModal(); break;
+    case 'wmsQr': wmsShowQr(a.dataset.id); break;
+    case 'wmsDownloadQr': {const p=byId(state.items,a.dataset.id);if(p?.active)downloadText(p.sku+'.svg',wmsQrSvg(p.sku),'image/svg+xml');break;}
+    case 'wmsPrintQr': wmsPrintQr(a.dataset.id); break;
+    case 'wmsScan': wmsScanModal(); break;
+    case 'wmsStartCamera': await wmsStartCamera(); break;
+    case 'cloudLogout': await exitAccount();break;
+    case 'reloadUsers': await refreshUserList();break;
+    case 'toggleViewer': await toggleViewer(a);break;
     case 'menu':{
       const nav=document.querySelector('#sidebar');
       nav.classList.toggle('mobile-open');
@@ -2926,66 +4213,44 @@ document.addEventListener('click',async e=>{
     }
     case 'syncRequests': {
       toast('กำลังซิงค์คำขอเบิกจาก Google Sheets...');
-      await loadRequisitions(true);
-      render();
-      toast(`ซิงค์ข้อมูลสำเร็จ (พบ ${requisitions.length} รายการ)`);
+      if(await loadRequisitions(true)){render();toast(`ซิงค์คำขอเบิกสำเร็จ (พบ ${activeRequests().length} รายการ)`);}
       break;
+    }
+    case 'approveReq': {
+      const req=await verifyRequest(a.dataset.id);
+      if(!req||req.status==='อนุมัติแล้ว')return;
+      if(!confirm('ยืนยันอนุมัติคำขอนี้? ยังไม่ตัดยอดสต็อก'))return;
+      req.status='อนุมัติแล้ว';req.approver=wmsActor();req.approvedAt=new Date().toISOString();
+      await saveLocal('REQUEST_APPROVE',{requestId:req.id});
+      render();toast('อนุมัติแล้ว · สามารถตัดจ่ายในขั้นตอนถัดไป');break;
     }
     case 'fulfillReqInstant': {
-      const reqId = a.dataset.id;
-      const req = requisitions.find(r => r.id === reqId);
-      if (!req) return;
-      
-      const matched = matchActiveRequestItem(req.product);
-      if(!matched){toast('ไม่พบสินค้าในคลังที่ยังใช้งานอยู่ ไม่สามารถตัดจ่ายได้',true);return}
-      const requestedSize=String(req.size||'').trim();
-      const size=matched.sizes.includes(requestedSize)?requestedSize:matched.sizes.includes('FREE')&&['ไม่มีไซส์','ไม่มีไซซ์','FREE'].includes(requestedSize)?'FREE':null;
-      if(!size){toast('ไม่พบไซซ์ที่ขอเบิกในสินค้า ไม่สามารถตัดจ่ายได้',true);return}
-      const qty = Number(req.qty) || 1;
-      const currentBefore = stock(matched.id, size);
-      const delta = -qty;
-      const currentAfter = currentBefore + delta;
-      
-      const fac = state.factories.find(f => f.name.includes(req.factory) || f.region.includes(req.region || req.factory));
-      
-      const newTx = {
-        id: 'TX-DISP-' + Date.now().toString(36).toUpperCase(),
-        timestamp: new Date().toISOString(),
-        type: 'OUT',
-        itemId: matched.id,
-        customItemName: req.product,
-        size: size,
-        qty: qty,
-        delta: delta,
-        before: currentBefore,
-        after: currentAfter,
-        factoryId: fac ? fac.id : '',
-        factoryName: req.factory || req.region,
-        recipientName: req.requester,
-        department: req.department,
-        referenceNo: req.id,
-        note: `ตัดจ่ายตามคำขอเบิก ${req.id} (${req.factory || req.region}) [จ่ายแล้ว]`,
-        operator: 'แอดมินคลังกลาง'
-      };
-      
-      state.transactions.push(newTx);
-      rebuildBalances();
-      saveLocal();
-      
-      // อัปเดตสถานะคำขอเป็น "จ่ายแล้ว" (ตัดสต็อกแล้ว)
-      req.status = 'จ่ายแล้ว';
-      req.approver = 'แอดมินคลังกลาง';
-      req.processedDate = new Date().toLocaleString('th-TH');
-      saveRequisitionsCache();
-      
-      render();
-      toast(`จ่ายแล้วและตัดสต็อกเรียบร้อย: ${req.product} (${size}) จำนวน ${qty} หน่วย`);
-      break;
+      const req=await verifyRequest(a.dataset.id);
+      if(!req)return;
+      if(req.status!=='อนุมัติแล้ว'){toast('ต้องอนุมัติคำขอก่อนตัดจ่าย',true);return;}
+      if(state.transactions.some(t=>t.type==='OUT'&&t.referenceNo===req.id)){toast('คำขอนี้ตัดจ่ายแล้ว',true);return;}
+      const item=matchActiveRequestItem(req.product);
+      if(!item){toast('ไม่พบสินค้าในคลังที่ยังใช้งานอยู่',true);return;}
+      const requested=String(req.size||'').trim();
+      const size=item.sizes.includes(requested)?requested:item.sizes.includes('FREE')&&['ไม่มีไซส์','ไม่มีไซซ์','FREE'].includes(requested)?'FREE':null;
+      if(!size){toast('ไม่พบไซซ์ที่ขอเบิก',true);return;}
+      const qty=Number(req.qty),before=stock(item.id,size);
+      if(!Number.isSafeInteger(qty)||qty<=0||qty>before){toast('จำนวนไม่ถูกต้องหรือสต็อกไม่เพียงพอ',true);return;}
+      const fac=byId(state.factories,req.factoryId)||state.factories.find(f=>f.name===req.factory||f.name===req.region);
+      if(!fac){chooseReqFactory(req.id);return;}
+      if(!confirm('ยืนยันตัดจ่าย '+qty+' หน่วย ให้ '+fac.name+'?'))return;
+      const now=new Date().toISOString();
+      const tx={id:'TX-DISP-'+crypto.randomUUID(),timestamp:now,type:'OUT',itemId:item.id,customItemName:req.product,size,qty,delta:-qty,before,after:before-qty,factoryId:fac.id,factoryName:fac.name,recipientName:req.requester,department:req.department,referenceNo:req.id,note:'ตัดจ่ายตามคำขอ '+req.id,operator:wmsActor()};
+      state.transactions.push(tx);state.balances[key(item.id,size)]=tx.after;
+      req.status='จ่ายแล้ว';req.approver=req.approver||wmsActor();req.processedDate=now;req.factoryId=fac.id;
+      await saveLocal('REQUEST_ISSUE',{requestId:req.id,sku:item.sku,size,qty,factory:fac.id});
+      render();toast('ตัดจ่ายเรียบร้อย '+fmt(qty)+' หน่วย');break;
     }
+
     case 'rejectReq': {
       const reqId = a.dataset.id;
       const req = requisitions.find(r => r.id === reqId);
-      if (!req) return;
+      if (!req || closedRequest(req)) return;
       
       showModal(`
         <div class="modal-header">
@@ -3082,11 +4347,11 @@ document.addEventListener('click',async e=>{
       break;
     }
     case 'confirmSetZero': {
-      state.balances = {};
-      state.transactions = [];
-      state.isZeroedOut = true;
-      state.mode = 'prod';
-      saveLocal();
+      if(!confirm('ยืนยันปรับยอดคลังกลางทุกเครื่องเป็น 0 โดยเก็บประวัติเดิมไว้?'))return;
+      backupJson();
+      for(const p of state.items.filter(x=>x.active))for(const size of p.sizes){const before=stock(p.id,size);if(before!==0)state.transactions.push({id:'TX-ZERO-'+crypto.randomUUID(),timestamp:new Date().toISOString(),type:'COUNT',itemId:p.id,size,qty:0,before,after:0,delta:-before,factoryId:'',note:'Set Zero โดยผู้ดูแลคลังกลาง',operator:'แอดมินคลังกลาง'})}
+      rebuildBalances();state.isZeroedOut=true;
+      await saveLocal();
       closeModal();
       render();
       toast('Set Zero ยอดอุปกรณ์เป็น 0 เรียบร้อยแล้ว ระบบพร้อมให้แอดมินกรอกสต็อกจริง');
@@ -3149,21 +4414,12 @@ document.addEventListener('click',async e=>{
         if(ok){
           toast(`เชื่อมต่อ API สำเร็จ (${window.StockFlowAPI.latency}ms)`);
         } else {
-          toast('ไม่สามารถเชื่อมต่อ API ได้ (ใช้ Local Cache)', true);
+          toast('ไม่สามารถเชื่อมต่อ API ได้ (Google Sheets ออฟไลน์)', true);
         }
       }
       break;
     }
-    case 'saveApiUrl': {
-      const input = document.querySelector('#settingApiUrl');
-      if(input && input.value.trim()){
-        if(window.StockFlowAPI){
-          window.StockFlowAPI.setEndpoint(input.value.trim());
-          toast('บันทึก API URL เรียบร้อย');
-        }
-      }
-      break;
-    }
+    case 'saveApiUrl': toast('แก้ URL ใน config.js และ Deploy เพื่อให้ใช้แหล่งเดียวกัน',true); break;
     case 'showAlerts': alertDialog(); break;
     case 'toLow': closeModal(); inventoryStatus='LOW'; go('inventory'); break;
     case 'inventoryDeleteStart': resetInventoryDelete(); inventoryDeleteMode=true; render(); break;
@@ -3188,23 +4444,12 @@ document.addEventListener('click',async e=>{
     case 'exportHistory': exportHistory(); break;
     case 'exportFactories': exportFactories(); break;
     case 'backupJson': backupJson(); break;
-    case 'resetDemoConfirm': confirmResetDemo(); break;
-    case 'doResetDemo': {
-      resetInventoryDelete();
-      localStorage.removeItem(DEMO_KEY);
-      localStorage.removeItem('forge_cached_requests');
-      state=seedDemo();
-      requisitions=[];
-      imageCache={};
-      saveLocal();
-      closeModal();
-      go('dashboard');
-      toast('รีเซ็ตข้อมูลตัวอย่างแล้ว');
-      break;
-    }
-    case 'reload': boot(); break;
+    case 'backupLegacyJson': backupLegacyJson(); break;
+    case 'resetDemoConfirm': toast('ปิดการล้างข้อมูลทั้งระบบบนคลังกลาง',true); break;
+    case 'doResetDemo': toast('ปิดการล้างข้อมูลทั้งระบบบนคลังกลาง',true); break;
+    case 'reload': await refreshCloud(); break;
     case 'resetForm': setTimeout(updateTransactionHints,0); break;
-  }
+  }}catch(err){toast(err.message||'ไม่สามารถทำรายการ',true)}
 });
 
 document.addEventListener('change',e=>{
@@ -3228,6 +4473,7 @@ document.addEventListener('change',e=>{
     }
     case 'txSize': case 'txFactory': updateTransactionHints(); break;
     case 'imageInput': handleImage(t.files?.[0]); break;
+    case 'wmsCatalogFile': wmsImportFile(t.files?.[0]); break;
     case 'itemCategory': {
       const inputs=[...document.querySelectorAll('.sizeOption')];
       if(inputs.length){
@@ -3271,6 +4517,10 @@ document.addEventListener('input',e=>{
 });
 
 document.addEventListener('submit',e=>{
+  if(e.target.id==='wmsScanForm'){e.preventDefault();wmsFindSku(new FormData(e.target).get('sku'));return;}
+  if(e.target.id==='wmsOpeningCostForm'){e.preventDefault();wmsSaveOpeningCost(e.target);return;}
+  if(e.target.id==='wmsFactoryAssign'){e.preventDefault();assignReqFactory(e.target);return;}
+  if(e.target.id==='createViewerForm'){e.preventDefault();createViewer(e.target);return;}
   if(e.target.id==='copilotForm'){
     e.preventDefault();
     const input = document.querySelector('#copilotQueryInput');
@@ -3291,6 +4541,7 @@ document.addEventListener('submit',e=>{
 });
 
 document.addEventListener('keydown',e=>{
+  if(!cloudRow)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
     e.preventDefault();
     go('inventory');
@@ -3298,6 +4549,210 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape')closeModal();
 });
+
+// Shared cloud adapter for WMS business-only extensions.
+const isAdmin=()=>window.ForgeCloud?.member?.role==='admin'&&window.ForgeCloud.member.active;
+const canAdminChange=()=>isAdmin()&&!!cloudRow&&!cloudBlocked&&!cloudSaving&&!cloudPolling&&!reqLoading&&!reqSending&&!busy;
+const wmsActor=()=>window.ForgeCloud?.member?.email||'ผู้ดูแลคลัง';
+let wmsScanStream=null,wmsScanTimer=null;
+function wmsStopScan(){if(wmsScanTimer){clearTimeout(wmsScanTimer);wmsScanTimer=null;}if(wmsScanStream){wmsScanStream.getTracks().forEach(t=>t.stop());wmsScanStream=null;}}
+const wmsActionLabels={IN:'รับเข้า',OUT:'เบิกจ่าย',RETURN:'รับคืน',COUNT:'ตรวจนับ',PRODUCT_SAVE:'บันทึกสินค้า',PRODUCT_DELETE:'ลบสินค้า',PRODUCT_RESTORE:'กู้คืนสินค้า',REQUEST_APPROVE:'อนุมัติคำขอ',REQUEST_REJECT:'ปฏิเสธคำขอ',REQUEST_ISSUE:'ตัดจ่ายตามคำขอ',REQUEST_ASSIGN:'เลือกโรงงาน',CATALOG_IMPORT:'นำเข้าทะเบียน',COST_OPENING:'ระบุต้นทุนตั้งต้น',SAVE:'บันทึกข้อมูล'};
+function renderWmsAudit(){
+ const rows=Array.isArray(state.auditLog)?state.auditLog:[];
+ return pageHead('AUDIT LOG','ประวัติการใช้งาน','บันทึกการแก้ไขข้อมูลที่สำเร็จจาก Admin ในคลังกลาง · เริ่มบันทึกจากเวอร์ชันนี้')+
+ '<section class="panel panel-pad"><p class="hint">แสดง 1,000 รายการล่าสุดของระบบ ไม่ใช่ Audit Log ระดับเซิร์ฟเวอร์ที่แก้ไขไม่ได้</p><div class="table-scroll"><table><thead><tr><th>เวลา</th><th>ผู้ทำรายการ</th><th>การดำเนินการ</th><th>รายละเอียด</th></tr></thead><tbody>'+
+ (rows.length?rows.map(r=>'<tr><td>'+esc(when(r.created_at))+'</td><td>'+esc(r.actor_email)+'</td><td>'+esc(wmsActionLabels[r.action]||r.action)+'</td><td>'+esc(JSON.stringify(r.detail||{}))+'</td></tr>').join(''):'<tr><td colspan="4">ยังไม่มีประวัติใหม่</td></tr>')+
+ '</tbody></table></div></section>';
+}
+function chooseReqFactory(id){
+ const req=requisitions.find(r=>r.id===id);if(closedRequest(req))return;
+ showModal('<div class="modal-header"><div><h2>เลือกโรงงานปลายทาง</h2><p class="hint">กรุณาเลือกโรงงานจริงก่อนตัดจ่าย</p></div><button class="close" data-action="closeModal">×</button></div><form id="wmsFactoryAssign" data-id="'+esc(id)+'"><div class="field"><label>โรงงาน</label><select name="factory" required><option value="">เลือกโรงงานปลายทาง</option>'+state.factories.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.region)+' · '+esc(f.name)+'</option>').join('')+'</select></div><button class="btn primary" type="submit">บันทึกโรงงาน</button></form>');
+}
+async function assignReqFactory(form){
+ if(!canAdminChange())return;
+ const f=byId(state.factories,new FormData(form).get('factory')),req=await verifyRequest(form.dataset.id);
+ if(!f||!req)return;
+ req.factoryId=f.id;
+ try{await saveLocal('REQUEST_ASSIGN',{requestId:req.id,factory:f.id});closeModal();render();toast('บันทึกโรงงานแล้ว · กดตัดจ่ายอีกครั้ง');}catch(e){toast(e.message,true);}
+}
+
+/* moving weighted-average costing. Unknown values remain unknown, not zero. */
+function wmsValuation(source){
+  const buckets=new Map(),issues=new Map(),costs=new Map();
+  const finite=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+  const bk=(map,k)=>{if(!map.has(k))map.set(k,{qty:0,avg:null});return map.get(k)};
+  function add(b,q,rate){if(q<=0)return;if(b.qty<0){b.qty+=q;b.avg=null;return}const next=b.qty+q;b.avg=b.qty===0?(finite(rate)?rate:null):finite(b.avg)&&finite(rate)?(b.avg*b.qty+rate*q)/next:null;b.qty=next}
+  function remove(b,q){if(q<=0)return null;const rate=b.qty>=q&&finite(b.avg)?b.avg:null;b.qty-=q;if(b.qty<=0)b.avg=null;return rate}
+  const entries=[...source.transactions,...(source.costAdjustments||[]).map(t=>({...t,type:'COST_OPENING'}))];
+  const tx=entries.map((t,i)=>({t,i})).sort((a,b)=>(Date.parse(a.t.timestamp)||0)-(Date.parse(b.t.timestamp)||0)||a.i-b.i);
+  for(const {t} of tx){
+    if(t.type==='REJECT')continue;
+    const k=key(t.itemId,t.size),b=bk(buckets,k),q=Number(t.qty),delta=Number(t.delta),f=bk(issues,k+'||'+(t.factoryId||''));
+    let rate=null,cost=null;
+    if(t.type==='COST_OPENING'){if(Number.isSafeInteger(q)&&q>0&&finite(t.unitPrice)){b.qty=q;b.avg=t.unitPrice}continue}
+    if(t.type==='IN'){rate=finite(t.unitPrice)?t.unitPrice:null;add(b,q,rate);cost=rate===null?null:q*rate}
+    else if(t.type==='OUT'){rate=remove(b,q);add(f,q,rate);cost=rate===null?null:q*rate}
+    else if(t.type==='RETURN'){rate=remove(f,q);add(b,q,rate);cost=rate===null?null:q*rate}
+    else if(t.type==='COUNT'){if(delta>0){rate=finite(b.avg)?b.avg:null;add(b,delta,rate)}else if(delta<0){rate=remove(b,-delta)}cost=rate===null?null:Math.abs(delta)*rate}
+    if(!Number.isFinite(b.qty)||b.qty<0)b.avg=null;
+    costs.set(t.id,{rate,cost});
+  }
+  const rows=source.items.filter(p=>p.active).flatMap(p=>p.sizes.map(size=>{
+    const qty=Number(source.balances[key(p.id,size)]||0),b=buckets.get(key(p.id,size));
+    const rate=qty>0&&b?.qty===qty&&finite(b.avg)?b.avg:null;
+    return {p,size,qty,rate,value:qty===0?0:rate===null?null:qty*rate}
+  }));
+  return {rows,costs,knownValue:rows.reduce((n,r)=>n+(r.value??0),0),unknown:rows.filter(r=>r.qty!==0&&r.value===null).length,negative:rows.filter(r=>r.qty<0).length};
+}
+function wmsMonthlyCosts(v=wmsValuation(state)){
+  const map=new Map(state.factories.map(f=>[f.id,{f,known:0,unknown:0,qty:0}]));
+  const other={f:{id:'unknown',name:'ไม่ระบุโรงงาน',region:'ไม่ระบุเขต'},known:0,unknown:0,qty:0};
+  for(const t of state.transactions.filter(dateMonth)){
+    if(!['OUT','RETURN'].includes(t.type))continue;
+    const r=map.get(t.factoryId)||other,sign=t.type==='RETURN'?-1:1,val=v.costs.get(t.id);
+    r.qty+=sign*Number(t.qty);if(val?.cost===null||val?.cost===undefined)r.unknown++;else r.known+=sign*val.cost;
+  }
+  return [...map.values(),...(other.qty||other.unknown?[other]:[])];
+}
+function wmsMoney(value){return value===null?'ไม่ทราบต้นทุน':'฿'+fmtMoney(value)}
+function wmsDashboardCosts(){
+  const v=wmsValuation(state),f=wmsMonthlyCosts(v),month=f.reduce((n,r)=>n+r.known,0),unknown=f.reduce((n,r)=>n+r.unknown,0);
+  return `<section class="wms-cost-summary"><div class="panel-title"><div><h3>มูลค่าคลังและต้นทุน</h3><p class="hint">ถัวเฉลี่ยเคลื่อนที่แยก SKU / ไซซ์ · ไม่รวมรายการไม่ทราบราคาในยอดมูลค่า</p></div><button class="btn small" data-page="costs">ดูรายงานต้นทุน ${ico('arrow')}</button></div><div class="wms-kpi-grid"><div class="wms-kpi"><span>มูลค่าคลังที่คำนวณได้</span><strong class="wms-green">${wmsMoney(v.knownValue)}</strong><small>${v.unknown?fmt(v.unknown)+' ไซซ์ยังไม่ทราบต้นทุน':'ไม่มีไซซ์ที่ขาดต้นทุน'}</small></div><div class="wms-kpi"><span>มูลค่าเบิกสุทธิเดือนนี้ที่ทราบต้นทุน</span><strong>${wmsMoney(month)}</strong><small>${unknown?fmt(unknown)+' ธุรกรรมไม่ทราบต้นทุน':'รวมรับคืนแล้ว'}</small></div><div class="wms-kpi"><span>ไซซ์ต้องตรวจสอบต้นทุน</span><strong class="wms-amber">${fmt(v.unknown)}</strong><small>${v.negative?'มี '+fmt(v.negative)+' ไซซ์ยอดติดลบ':'ยังไม่คิดมูลค่าจากราคา 0 โดยอัตโนมัติ'}</small></div></div></section>`;
+}
+function renderWmsCosts(){
+ const v=wmsValuation(state),f=wmsMonthlyCosts(v),regions=REGIONS.map(region=>({region,known:f.filter(r=>r.f.region===region).reduce((n,r)=>n+r.known,0),unknown:f.filter(r=>r.f.region===region).reduce((n,r)=>n+r.unknown,0)})),max=Math.max(1,...regions.map(r=>Math.abs(r.known)));
+ const month=f.reduce((n,r)=>n+r.known,0);
+ return `${pageHead('FINANCIAL INVENTORY','จัดการต้นทุนสินค้า','มูลค่าสต็อกและค่าใช้จ่ายการเบิกแยกโรงงาน',btn('ส่งออก Excel','download','wmsExportCost','primary'))}${wmsDashboardCosts()}<section class="panel panel-pad wms-section"><div class="panel-title"><h3>มูลค่าเบิกสุทธิเดือนนี้ แยกเขต</h3><span class="pill">รวมส่วนที่ทราบ ${wmsMoney(month)}</span></div><div class="wms-bars">${regions.map(r=>`<div class="wms-bar-row"><span>${esc(r.region)}</span><div class="wms-bar-track"><div style="width:${Math.abs(r.known)/max*100}%;background:${r.known<0?'var(--orange)':'var(--aqua)'}"></div></div><b>${wmsMoney(r.known)}</b><small>${r.unknown?fmt(r.unknown)+' รายการไม่ทราบต้นทุน':''}</small></div>`).join('')}</div></section><section class="panel panel-pad wms-section"><div class="panel-title"><h3>บัญชีมูลค่าสินค้าคงคลัง</h3><span class="pill">${fmt(v.rows.length)} ไซซ์</span></div><div class="table-scroll"><table><thead><tr><th>SKU</th><th>สินค้า</th><th>ไซซ์</th><th class="num">คงเหลือ</th><th class="num">ต้นทุนเฉลี่ย/หน่วย</th><th class="num">มูลค่า</th><th>ดำเนินการ</th></tr></thead><tbody>${v.rows.map(r=>`<tr><td>${esc(r.p.sku)}</td><td>${esc(r.p.name)}</td><td>${esc(r.size)}</td><td class="num">${fmt(r.qty)}</td><td class="num">${r.rate===null?'—':wmsMoney(r.rate)}</td><td class="num">${r.value===null?'<span class="pill warn">ไม่ทราบต้นทุน</span>':wmsMoney(r.value)}</td><td>${r.qty>0&&r.rate===null?`<button class="btn small" data-action="wmsCostOpening" data-id="${esc(r.p.id)}" data-size="${esc(r.size)}">ระบุต้นทุนตั้งต้น</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="7">ยังไม่มีสินค้า</td></tr>'}</tbody></table></div></section><section class="panel panel-pad wms-section"><div class="panel-title"><h3>ค่าใช้จ่ายแยกโรงงาน (เดือนปัจจุบัน)</h3></div><div class="table-scroll"><table><thead><tr><th>เขต</th><th>โรงงาน</th><th class="num">เบิกสุทธิ</th><th class="num">มูลค่าส่วนที่ทราบ</th><th>รายการไม่ทราบต้นทุน</th></tr></thead><tbody>${f.map(r=>`<tr><td>${esc(r.f.region)}</td><td>${esc(r.f.name)}</td><td class="num">${fmt(r.qty)}</td><td class="num">${wmsMoney(r.known)}</td><td>${fmt(r.unknown)}</td></tr>`).join('')}</tbody></table></div></section><div class="sheet-hint">${ico('info')} คำนวณจากราคาถัวเฉลี่ยตามรายการรับเข้า การคืนใช้เฉลี่ยของยอดเคยเบิกของโรงงาน การตรวจนับเพิ่มใช้เฉลี่ยเดิมเมื่อทราบราคา ยอดเก่าไม่มีราคา/ยอดไม่สอดคล้องจะขึ้นไม่ทราบต้นทุน ไม่ใช่งบการเงินที่ผ่านการรับรอง</div>`;
+}
+function renderWmsArchive(){
+ const items=state.items.filter(p=>!p.active);
+ return `${pageHead('ARCHIVED CATALOG','สินค้าที่ลบออก','กู้คืนสินค้าเดิมได้โดยไม่เปลี่ยน SKU หรือประวัติ',btn('กลับหน้าคลัง','arrow','wmsBackInventory'))}<section class="panel panel-pad"><div class="table-scroll"><table><thead><tr><th>SKU</th><th>สินค้า</th><th>วันที่ลบ</th><th>ดำเนินการ</th></tr></thead><tbody>${items.map(p=>`<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${p.deletedAt?when(p.deletedAt):'—'}</td><td><button class="btn small" data-action="wmsRestoreProduct" data-id="${esc(p.id)}">${ico('return')} กู้คืน</button></td></tr>`).join('')||'<tr><td colspan="4">ไม่มีสินค้าที่ลบ</td></tr>'}</tbody></table></div></section>`;
+}
+async function wmsRestoreProduct(id){
+ const p=byId(state.items,id);if(!canAdminChange()||!p||p.active||!confirm('กู้คืน '+p.name+' กลับเข้าคลัง?'))return;
+ p.active=true;delete p.deletedAt;p.updatedAt=new Date().toISOString();
+ try{await saveLocal('PRODUCT_RESTORE',{sku:p.sku});render();toast('กู้คืนสินค้าเรียบร้อย')}catch(e){toast(e.message,true)}
+}
+/* QR code encodes SKU, no external QR service or personal data. */
+function wmsQrSvg(sku){
+ const qr=new ForgeQR(-1,ForgeQRError.M);qr.addData(sku);qr.make();
+ const n=qr.getModuleCount(),q=4;let path='';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))path+='M'+(x+q)+' '+(y+q)+'h1v1h-1z';
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+q*2} ${n+q*2}" role="img" aria-label="QR SKU ${esc(sku)}"><rect width="100%" height="100%" fill="white"/><path d="${path}" fill="#000" shape-rendering="crispEdges"/></svg>`;
+}
+function wmsShowQr(id){
+ const p=byId(state.items,id);if(!p?.active||!isAdmin())return;
+ if(!/^[A-Z0-9._-]+$/i.test(p.sku)){toast('SKU ต้องเป็นตัวอักษรอังกฤษ/ตัวเลขเพื่อสร้าง QR',true);return}
+ showModal(`<div class="modal-header"><div><h2>ป้าย QR สินค้า</h2><p class="hint">สแกนเพื่อค้นหาสินค้าจาก SKU</p></div><button class="close" data-action="closeModal">${ico('x')}</button></div><div class="wms-qr-label" id="wmsQRLabel">${wmsQrSvg(p.sku)}<strong>${esc(p.sku)}</strong><span>${esc(p.name)}</span></div><div class="action-row"><button class="btn" data-action="wmsDownloadQr" data-id="${esc(p.id)}">${ico('download')} ดาวน์โหลด SVG</button><button class="btn primary" data-action="wmsPrintQr" data-id="${esc(p.id)}">${ico('clipboard')} พิมพ์ป้าย</button></div>`);
+}
+function wmsPrintQr(id){
+ const p=byId(state.items,id);if(!p)return;const win=window.open('','_blank','width=500,height=600');if(!win){toast('กรุณาอนุญาตหน้าต่างป๊อปอัป',true);return}
+ win.document.write(`<!doctype html><html><meta charset=utf-8><title>QR ${esc(p.sku)}</title><style>body{font-family:sans-serif;text-align:center;padding:30px}svg{width:200px;height:200px}h2{margin:0}p{margin:4px}</style><body>${wmsQrSvg(p.sku)}<h2>${esc(p.sku)}</h2><p>${esc(p.name)}</p></body></html>`);win.document.close();win.print();
+}
+function wmsScanModal(){
+ showModal(`<div class="modal-header"><div><h2>ค้นหาสินค้าจาก QR / SKU</h2><p class="hint">ใช้เครื่องสแกนที่ส่งรหัสเป็นแป้นพิมพ์ หรือกรอกรหัสด้วยตนเอง</p></div><button class="close" data-action="closeModal">${ico('x')}</button></div><form id="wmsScanForm"><div class="field"><label>รหัส SKU</label><input id="wmsScanCode" name="sku" placeholder="สแกนแล้วกด Enter" required autocomplete="off"></div><button class="btn primary" type="submit" style="margin-top:10px">ค้นหา</button></form>${window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia?`<button class="btn" data-action="wmsStartCamera" style="margin-top:14px">${ico('camera')} สแกนจากกล้อง</button><video id="wmsScanVideo" autoplay playsinline muted style="display:none;width:100%;max-height:300px;margin-top:10px;border-radius:12px"></video>`:'<p class="hint" style="margin-top:14px">เบราว์เซอร์นี้ไม่รองรับการสแกน QR จากกล้องโดยตรง ใช้เครื่องสแกนหรือกรอก SKU ได้</p>'}<div id="wmsScanError" class="wms-message"></div>`);document.querySelector('#wmsScanCode')?.focus();
+}
+function wmsFindSku(code){
+ const p=state.items.find(p=>p.active&&p.sku.toLowerCase()===String(code).trim().toLowerCase());
+ if(!p){const e=document.querySelector('#wmsScanError');if(e)e.textContent='ไม่พบ SKU ที่ใช้งาน';return false}
+ closeModal();inventoryQuery=p.sku;inventoryCat='ALL';inventoryStatus='ALL';go('inventory');return true
+}
+async function wmsStartCamera(){
+ const video=document.querySelector('#wmsScanVideo');if(!video)return;
+ try{wmsStopScan();wmsScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(!video.isConnected){wmsStopScan();return}
+ video.srcObject=wmsScanStream;video.style.display='block';const decoder=new BarcodeDetector({formats:['qr_code']});
+ const loop=async()=>{if(!wmsScanStream||!video.isConnected){wmsStopScan();return}try{if(video.readyState>=2){const hits=await decoder.detect(video);if(hits[0]&&wmsFindSku(hits[0].rawValue)){wmsStopScan();return}}}catch{}wmsScanTimer=setTimeout(loop,300)};loop();
+ }catch(e){wmsStopScan();const el=document.querySelector('#wmsScanError');if(el)el.textContent='เปิดกล้องไม่ได้: '+e.message}
+}
+/* Spreadsheet: actual Office Open XML .xlsx export, stored ZIP. Import for catalog-only. */
+const WMS_TE=new TextEncoder(),WMS_TD=new TextDecoder();
+const wmsXML=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+function wmsCRC(bytes){let crc=-1;for(const b of bytes){crc^=b;for(let n=0;n<8;n++)crc=(crc>>>1)^((crc&1)?0xEDB88320:0)}return (crc^-1)>>>0}
+function wmsZip(entries){
+ let offset=0,parts=[],central=[],centralSize=0;
+ for(const [name,text] of Object.entries(entries)){
+  const n=WMS_TE.encode(name),data=WMS_TE.encode(text),crc=wmsCRC(data),h=new Uint8Array(30+n.length),v=new DataView(h.buffer);
+  v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);h.set(n,30);parts.push(h,data);
+  const c=new Uint8Array(46+n.length),cv=new DataView(c.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);c.set(n,46);central.push(c);centralSize+=c.length;offset+=h.length+data.length;
+ }
+ const e=new Uint8Array(22),ev=new DataView(e.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,central.length,true);ev.setUint16(10,central.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+ return new Blob([...parts,...central,e],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+function wmsXlsxBlob(rows){
+ const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+ const data=rows.map((row,i)=>`<row r="${i+1}">${row.map((cell,j)=>typeof cell==='number'&&Number.isFinite(cell)?`<c r="${col(j)}${i+1}"><v>${cell}</v></c>`:`<c r="${col(j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${wmsXML(cell)}</t></is></c>`).join('')}</row>`).join('');
+ return wmsZip({
+ '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="FORGE WMS" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+data+'</sheetData></worksheet>'
+ });
+}
+function wmsDownloadBlob(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function wmsExportXlsx(name,rows){wmsDownloadBlob(name,wmsXlsxBlob(rows))}
+function wmsExportStockXlsx(){wmsExportXlsx('FORGE_Stock_'+isoDay(new Date().toISOString())+'.xlsx',[['SKU','สินค้า','ประเภท','ไซซ์','หน่วย','คงเหลือ','ขั้นต่ำ'],...state.items.filter(p=>p.active).flatMap(p=>p.sizes.map(s=>[p.sku,p.name,p.category,s,p.unit,stock(p.id,s),p.minimum]))])}
+function wmsExportCosts(){const v=wmsValuation(state);wmsExportXlsx('FORGE_Cost_'+isoDay(new Date().toISOString())+'.xlsx',[['SKU','สินค้า','ไซซ์','คงเหลือ','ต้นทุนเฉลี่ย/หน่วย (บาท)','มูลค่า (บาท)'],...v.rows.map(r=>[r.p.sku,r.p.name,r.size,r.qty,r.rate??'ไม่ทราบ',r.value??'ไม่ทราบ']),[],['เขต','โรงงาน','เบิกสุทธิเดือนนี้','มูลค่าที่ทราบ (บาท)','รายการไม่ทราบต้นทุน'],...wmsMonthlyCosts(v).map(r=>[r.f.region,r.f.name,r.qty,r.known,r.unknown])])}
+function wmsCatalogTemplate(){wmsExportXlsx('FORGE_Catalog_Template.xlsx',[['SKU','Name','Category','Unit','Sizes','Minimum'],['NEW-SKU','ตัวอย่างสินค้า','เสื้อช็อปแขนสั้น','ตัว','SS,S,M,L,XL',10]])}
+function wmsParseCsv(text){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}
+ else if(ch==='"'&&!cell)quoted=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell.replace(/\r$/,''));rows.push(row);row=[];cell=''}else cell+=ch}
+ if(quoted)throw Error('CSV มีเครื่องหมายคำพูดไม่สมบูรณ์');if(row.length||cell){row.push(cell.replace(/\r$/,''));rows.push(row)}return rows
+}
+async function wmsReadXlsx(file){
+ const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer);let end=-1;
+ for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){end=i;break}
+ if(end<0)throw Error('ไฟล์ Excel ไม่ถูกต้อง');
+ const n=v.getUint16(end+10,true),entries=new Map();let at=v.getUint32(end+16,true);
+ for(let i=0;i<n;i++){if(v.getUint32(at,true)!==0x02014b50)throw Error('ZIP ไม่ถูกต้อง');const method=v.getUint16(at+10,true),compressed=v.getUint32(at+20,true),size=v.getUint32(at+24,true),nl=v.getUint16(at+28,true),ex=v.getUint16(at+30,true),comment=v.getUint16(at+32,true),offset=v.getUint32(at+42,true),name=WMS_TD.decode(b.slice(at+46,at+46+nl));entries.set(name,{method,compressed,size,offset});at+=46+nl+ex+comment}
+ async function read(name){
+  const e=entries.get(name);if(!e)return '';if(e.size>10000000)throw Error('ไฟล์ภายใน Excel ใหญ่เกินไป');
+  const start=e.offset+30+v.getUint16(e.offset+26,true)+v.getUint16(e.offset+28,true),chunk=b.slice(start,start+e.compressed);
+  if(e.method===0)return WMS_TD.decode(chunk);
+  if(e.method!==8||typeof DecompressionStream!=='function')throw Error('เบราว์เซอร์ไม่รองรับ Excel นี้ กรุณาบันทึกเป็น CSV');
+  const result=await new Response(new Blob([chunk]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+  if(result.byteLength>10000000)throw Error('ไฟล์ใหญ่เกินไป');return WMS_TD.decode(result)
+ }
+ const xml=s=>{const doc=new DOMParser().parseFromString(s,'application/xml');if(doc.querySelector('parsererror'))throw Error('XML ไม่ถูกต้อง');return doc};
+ const strings=await read('xl/sharedStrings.xml'),shared=strings?[...xml(strings).getElementsByTagNameNS('*','si')].map(si=>[...si.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join('')):[];
+ // Template / regular spreadsheets use sheet1.xml. Only first data sheet is imported.
+ const sheet=await read('xl/worksheets/sheet1.xml');if(!sheet)throw Error('ไม่พบชีตแรก; กรุณาใช้ไฟล์ Template หรือ CSV');
+ return [...xml(sheet).getElementsByTagNameNS('*','row')].map(r=>{const row=[];for(const c of r.getElementsByTagNameNS('*','c')){const ref=c.getAttribute('r')||'',letters=(ref.match(/^[A-Z]+/)||['A'])[0];let j=0;for(const l of letters)j=j*26+l.charCodeAt(0)-64;j--;const type=c.getAttribute('t'),value=c.getElementsByTagNameNS('*','v')[0]?.textContent||'';if(c.getElementsByTagNameNS('*','f').length)throw Error('ไม่รองรับสูตรในไฟล์นำเข้า');row[j]=type==='s'?shared[Number(value)]||'':type==='inlineStr'?[...c.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(''):value}return row})
+}
+function wmsCatalogRows(rows){
+ const headers=(rows[0]||[]).map(x=>String(x||'').replace(/^\uFEFF/,'').trim().toLowerCase()),required=['sku','name','category','unit','sizes','minimum'];
+ if(!required.every(h=>headers.includes(h)))throw Error('หัวตารางไม่ตรง Template: SKU, Name, Category, Unit, Sizes, Minimum');
+ const seen=new Set(),items=[];
+ for(const [index,row] of rows.slice(1).entries()){
+  if(!row.some(x=>String(x||'').trim()))continue;
+  const get=h=>String(row[headers.indexOf(h)]??'').trim(),sku=get('sku').toUpperCase(),name=get('name'),category=get('category'),unit=get('unit'),sizes=[...new Set(get('sizes').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean))],minimum=Number(get('minimum'));
+  if(!/^[A-Z0-9._-]{1,60}$/.test(sku)||!get('minimum')||!name||name.length>150||!CATEGORIES.includes(category)||!['ชิ้น','ตัว','คู่','ใบ','ชุด','กล่อง'].includes(unit)||!sizes.length||sizes.some(z=>!SIZES.includes(z))||!Number.isSafeInteger(minimum)||minimum<0||minimum>1e6||seen.has(sku)||state.items.some(p=>p.sku.toUpperCase()===sku))throw Error('แถว '+(index+2)+' ข้อมูลไม่ถูกต้อง หรือ SKU ซ้ำ/เคยถูกลบ');
+  seen.add(sku);items.push({id:'PRD-'+crypto.randomUUID(),sku,name,category,unit,sizes,minimum,active:true,description:'',imageFileId:'',updatedAt:new Date().toISOString()});
+ }
+ if(!items.length||items.length>1000)throw Error('นำเข้า 1–1,000 รายการต่อครั้ง');return items
+}
+function wmsImportModal(){showModal(`<div class="modal-header"><div><h2>นำเข้าทะเบียนสินค้า Excel</h2><p class="hint">เพิ่มสินค้าใหม่เท่านั้น ไม่แก้ SKU ที่มีอยู่ ไม่เปลี่ยนยอดคงเหลือ</p></div><button class="close" data-action="closeModal">${ico('x')}</button></div><button class="btn" data-action="wmsCatalogTemplate">${ico('download')} ดาวน์โหลด Template .xlsx</button><div class="field" style="margin-top:16px"><label>เลือกไฟล์ .xlsx หรือ .csv</label><input type="file" id="wmsCatalogFile" accept=".xlsx,.csv"></div><div id="wmsImportResult"></div>`)}
+async function wmsImportFile(file){
+ const res=document.querySelector('#wmsImportResult');if(!res||!file||!isAdmin())return;
+ try{if(file.size>5e6)throw Error('ขนาดไฟล์เกิน 5 MB');const rows=/\.xlsx$/i.test(file.name)?await wmsReadXlsx(file):wmsParseCsv(await file.text());const items=wmsCatalogRows(rows);res.innerHTML=`<div class="wms-import-preview"><b>ตรวจสอบผ่าน ${fmt(items.length)} รายการ</b><p class="hint">${items.slice(0,10).map(p=>esc(p.sku)+' - '+esc(p.name)).join('<br>')}</p><button id="wmsCommitImport" class="btn primary">ยืนยันเพิ่ม ${fmt(items.length)} รายการ</button></div>`;
+ document.querySelector('#wmsCommitImport').onclick=async()=>{if(!canAdminChange()){toast('กรุณารอให้ฐานข้อมูลพร้อม',true);return;}if(!confirm('ยืนยันนำเข้าสินค้าใหม่ '+items.length+' รายการ?'))return;try{if(items.some(p=>state.items.some(i=>i.sku.toUpperCase()===p.sku)))throw Error('SKU มีการเปลี่ยนแปลง กรุณาเลือกไฟล์ใหม่');if(!canAdminChange())throw Error('ฐานข้อมูลยังไม่พร้อม');state.items.push(...items);await saveLocal('CATALOG_IMPORT',{count:items.length});closeModal();render();toast('นำเข้าสินค้าเรียบร้อย')}catch(e){toast(e.message,true)}};
+ }catch(e){res.innerHTML=`<div class="wms-message">${esc(e.message)}</div>`}
+}
+function wmsCostOpeningModal(id,size){
+ const r=wmsValuation(state).rows.find(x=>x.p.id===id&&x.size===size);
+ if(!r||r.qty<=0||r.rate!==null){toast('ใช้ได้กับยอดคงเหลือที่ยังไม่ทราบต้นทุนเท่านั้น',true);return}
+ showModal(`<div class="modal-header"><div><h2>ระบุต้นทุนตั้งต้น</h2><p class="hint">${esc(r.p.name)} · ${esc(size)} · คงเหลือ ${fmt(r.qty)} ${esc(r.p.unit)}</p></div><button class="close" data-action="closeModal">${ico('x')}</button></div><form id="wmsOpeningCostForm" data-id="${esc(id)}" data-size="${esc(size)}" data-qty="${r.qty}"><div class="form-grid"><div class="field wide"><label>ต้นทุนเฉลี่ยของจำนวนคงเหลือ (บาท/หน่วย)</label><input name="price" type="number" min="0" max="1000000" step="0.01" required></div><div class="field wide"><label>เหตุผล / แหล่งอ้างอิงราคาเดิม</label><textarea name="note" required maxlength="500" placeholder="เช่น ใบซื้อหรือเอกสารต้นทุน"></textarea></div></div><p class="hint">ราคาใช้กับยอดคงเหลือตั้งแต่วันที่บันทึก ไม่ย้อนแก้มูลค่าการเบิกในอดีต และไม่เปลี่ยนจำนวนสินค้า</p><div class="action-row" style="justify-content:flex-end;margin-top:16px"><button class="btn flat" type="button" data-action="closeModal">ยกเลิก</button><button class="btn primary" type="submit">บันทึกต้นทุน</button></div></form>`)
+}
+async function wmsSaveOpeningCost(form){
+ if(!canAdminChange()){toast('กรุณารอให้ฐานข้อมูลพร้อม',true);return;}
+ const r=wmsValuation(state).rows.find(x=>x.p.id===form.dataset.id&&x.size===form.dataset.size),d=new FormData(form),price=parseReceiptPrice(d.get('price')),note=String(d.get('note')||'').trim();
+ if(!r||r.qty<=0||r.qty!==Number(form.dataset.qty)||r.rate!==null||price===null||Number.isNaN(price)||!note){toast('ข้อมูลเปลี่ยนแปลง หรือราคา/เหตุผลไม่ถูกต้อง',true);return}
+ if(!confirm('ยืนยันระบุต้นทุนตั้งต้นของ '+r.p.name+' / '+r.size+' จำนวน '+r.qty+' หน่วย ราคา '+fmtMoney(price/100)+' บาทต่อหน่วย?'))return;
+ state.costAdjustments=state.costAdjustments||[];
+ state.costAdjustments.push({id:'COST-'+crypto.randomUUID(),itemId:r.p.id,size:r.size,qty:r.qty,unitPrice:price/100,timestamp:new Date().toISOString(),operator:wmsActor(),note});
+ try{await saveLocal('COST_OPENING',{sku:r.p.sku,size:r.size,qty:r.qty,price:price/100,note});closeModal();render();toast('บันทึกต้นทุนตั้งต้นเรียบร้อย')}catch(e){toast(e.message,true)}
+}
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 </script>
